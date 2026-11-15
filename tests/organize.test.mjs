@@ -119,3 +119,23 @@ test('canonical movie aliases, custom specials and existing alternate album name
   f.store.set('mw_albrules_v1',{state:{'one piece - wano':'lock'}});assert.equal(f.org.buildPlan().moves.length,0);
  }finally{f.cleanup();}
 });
+test('leftover files are accounted for even when no move or uncertain-review button existed',async()=>{
+ const f=fixture();try{
+  f.add('hidden.mp4',['Wano'],{hide:true}); f.add('keep.mp4',['Wano'],{organizeKeep:true});
+  f.add('placed.mp4',['Wano'],{orgPlaced:{id:'arc:wano country',path:f.root+'/One Piece - Wano Country/placed.mp4'}});
+  f.add('locked.mp4',['Wano']); await f.scan();
+  f.store.set('mw_albrules_v1',{state:{'รอจัด':'lock'}});const locked=f.org.buildPlan();assert.equal(locked.remaining.length,4);assert.ok(locked.remaining.every(x=>x.status==='locked'&&!x.actionable));
+  f.store.set('mw_albrules_v1',{});f.files.push({name:'missing-index.mp4',size:9,dir:f.source+'/',album:'รอจัด'});
+  const p=f.org.buildPlan();assert.equal(p.scoped,5);assert.equal(p.moves.length,1);assert.equal(p.unsure.length,0);assert.equal(p.same,0);
+  assert.deepEqual(Array.from(p.remaining,x=>x.status),['hidden','keep','placed','no-index']);assert.equal(p.scoped,p.moves.length+p.remaining.length+p.same);
+  assert.ok(p.remaining.find(x=>x.name==='placed.mp4').actionable);assert.equal(p.noIdx.length,1);
+ }finally{f.cleanup();}
+});
+test('a second physical copy is not mislabeled as already in its destination after first move',async()=>{
+ const f=fixture();try{
+  const c=f.add('original.mp4',['Wano']);c.aliases=[{name:'copy.mp4',size:24}];
+  mkdirSync(f.localPath(f.source),{recursive:true});writeFileSync(f.localPath(f.source+'/copy.mp4'),Buffer.alloc(24));await f.scan();
+  const list=f.org.buildPlan().moves;await f.org.move([list[0]],'first copy');const p=f.org.buildPlan();
+  assert.equal(p.moves.length,0);assert.equal(p.same,0);assert.equal(p.remaining.length,1);assert.equal(p.remaining[0].status,'placed');assert.equal(p.remaining[0].clipId,c.id);
+ }finally{f.cleanup();}
+});

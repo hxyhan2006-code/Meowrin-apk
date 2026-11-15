@@ -65,7 +65,26 @@ try {
   await page.click('#orgUndo');await page.waitForFunction(()=>fakeMoves.length===4);
   await page.waitForFunction(()=>document.getElementById('orgMsg').textContent.includes('เลิกทำแล้ว'));
   assert.equal(await page.evaluate(()=>FT.organize.buildPlan().moves.length),0);
-  await page.locator('[data-g="unsure"]').click();await page.locator('[data-pick="mixed.mp4"]').click();
+  // No move candidates and no uncertain classifications must still expose every remaining file.
+  await page.evaluate(()=>{FT.ui.clipFor('mixed.mp4',103).organizeKeep=true;FT.ui.clipFor('special.mp4',102).hide=true;document.dispatchEvent(new Event('ft:lib'));});
+  await page.waitForFunction(()=>FT.organize.buildPlan().unsure.length===0);
+  assert.equal(await page.evaluate(()=>FT.organize.buildPlan().moves.length),0);
+  await page.click('#orgRemaining');await page.waitForSelector('#orgRemainingList');
+  assert.equal(await page.locator('#orgRemainingList .orgremain').count(),4);
+  assert.match(await page.locator('#orgRemainingList').innerText(),/คลิปถูกซ่อนไว้/);
+  assert.match(await page.locator('#orgRemainingList').innerText(),/มีบันทึกจัดคลิปนี้แล้ว/);
+  assert.match(await page.locator('#orgRemainingList').innerText(),/ผู้ใช้เลือกไม่ย้าย/);
+  await page.locator('#orgRemainingList [data-pick="special.mp4"]').click();
+  await page.getByRole('button',{name:'เลิกซ่อน',exact:true}).click();await page.waitForSelector('#pkList');
+  assert.equal(await page.evaluate(()=>!!FT.ui.clipFor('special.mp4',102).hide),false);await page.click('#pkDone');
+  // Re-selecting the same arc explicitly releases only the stored placement restriction.
+  const placement=await page.evaluate(()=>FT.ui.clipFor('movie.mp4',101).orgPlaced);
+  await page.locator('#orgRemainingList [data-pick="movie.mp4"]').click();await page.locator('#pkList [data-k="Film Red"]').click();
+  await page.waitForFunction(()=>FT.organize.buildPlan().moves.length===1);
+  assert.equal(await page.evaluate(()=>FT.organize.buildPlan().moves[0].name),'movie.mp4');
+  assert.equal(await page.evaluate(()=>fakeMoves.length),4); // Manual selection still does not move any file.
+  await page.evaluate(p=>{FT.ui.clipFor('movie.mp4',101).orgPlaced=p;FT.ui.clipFor('mixed.mp4',103).organizeKeep=false;document.dispatchEvent(new Event('ft:lib'));},placement);
+  await page.locator('[data-g="unsure"]').click();await page.locator('[data-pick="mixed.mp4"][data-kind="un"]').click();
   await page.locator('#pkList [data-k="Film Red"]').click();await page.waitForFunction(()=>FT.ui.clipFor('mixed.mp4',103).arcFixed===true);
   assert.equal(await page.evaluate(()=>FT.organize.buildPlan().moves[0].toAlbum),'One Piece Movie - Film Red');
   await page.check('#orgAuto');await page.reload();await page.waitForFunction(()=>window.FT?.organize);await page.evaluate(()=>document.getElementById('orgBtn').click());await page.waitForSelector('#orgAuto');

@@ -76,25 +76,33 @@
     })[0] || classification.folder;
   }
   function arcPlan(){
-    var p = settings(), R = rules(), moves = [], unsure = [], noIdx = [], same = 0, locked = 0, hidden = 0, dup = 0, total = 0, seenTo = new Set();
+    var p = settings(), R = rules(), moves = [], unsure = [], remaining = [], noIdx = [], same = 0, locked = 0, hidden = 0, dup = 0, total = 0, scoped = 0, seenTo = new Set();
+    function left(it, c, status, why, actionable){
+      var x = { name:it.name, size:it.size, album:it.album || path(it.dir).split("/").pop(), from:path(it.dir) + "/" + it.name, clipId:c && c.id, status:status, why:why, actionable:!!actionable };
+      remaining.push(x); return x;
+    }
     (MWLocal.list() || []).forEach(function(it){
-      var m = sourceOf(it); if(!m) return;
-      if(path(it.dir).split("/").some(function(n){ return stateOf(R, n) === "lock"; })){ locked++; return; }
-      var c = clipOf(it); if(c && c.hide){ hidden++; return; }
-      if(!c){ noIdx.push(it); return; } total++;
+      var m = sourceOf(it); if(!m) return; scoped++;
+      var c = clipOf(it);
+      if(path(it.dir).split("/").some(function(n){ return stateOf(R, n) === "lock"; })){ locked++; left(it, c, "locked", "อัลบั้มต้นทางถูกล็อก เปลี่ยนสถานะได้ในข้อ 3", false); return; }
+      if(c && c.hide){ hidden++; left(it, c, "hidden", c.hide === "trash" ? "คลิปอยู่ในถังขยะของแอพ ต้องคืนค่าจากหน้าถังขยะก่อน" : "คลิปถูกซ่อนไว้ จึงยังไม่จัดไฟล์ · แตะเพื่อเลิกซ่อนและจัดต่อ", c.hide !== "trash"); return; }
+      if(!c){ noIdx.push(it); left(it, null, "no-index", "ยังจับคู่กับดัชนีที่เสร็จแล้วไม่ได้ ไม่ได้หมายความว่าคลิปอื่นต้องทำใหม่", false); return; } total++;
       var a = U.arcOf(c), from = path(it.dir) + "/" + it.name;
-      if(a.keep){ same++; return; }
-      if(!a.sure){ unsure.push({ name:it.name, size:it.size, album:m[2], from:from, clipId:c.id, why:a.why }); return; }
+      if(a.keep){ left(it, c, "keep", "ผู้ใช้เลือกไม่ย้ายไว้ · แตะเพื่อเปลี่ยนภาคหรือมูฟวี่", true); return; }
+      if(!a.sure){ var x = left(it, c, "review", a.why || "ยังไม่มั่นใจว่าภาคใด · แตะเพื่อเลือกเอง", true); unsure.push(x); return; }
       var destination = existingFolder(a, p.root, R);
-      if(stateOf(R, destination) !== "use"){ locked++; return; }
+      if(stateOf(R, destination) !== "use"){ locked++; left(it, c, "locked", "ปลายทาง " + destination + " ไม่รับไฟล์ ตรวจสถานะอัลบั้มในข้อ 3", false); return; }
       var to = path(p.root) + "/" + destination + "/" + it.name;
       if(from === to){ same++; return; }
-      // Completed/undone files are only proposed again after the user changes classification.
-      if(c.orgPlaced && c.orgPlaced.id === a.id){ same++; return; }
-      if(seenTo.has(to)){ dup++; return; } seenTo.add(to);
+      // A clip index can represent several physical files (aliases or copies).
+      // A placement marker is not evidence that THIS path is in its destination.
+      if(c.orgPlaced && c.orgPlaced.id === a.id){
+        left(it, c, "placed", "มีบันทึกจัดคลิปนี้แล้ว แต่ไฟล์นี้ยังอยู่ที่ " + m[2] + " (อาจเป็นสำเนา ย้ายกลับ หรือย้ายเอง) · แตะเพื่อยืนยันภาคอีกครั้ง", true); return;
+      }
+      if(seenTo.has(to)){ dup++; left(it, c, "duplicate", "อีกไฟล์ในแผนใช้ชื่อปลายทางเดียวกัน · ไม่ทับไฟล์ แตะเพื่อตรวจภาค", true); return; } seenTo.add(to);
       moves.push({ name:it.name, size:it.size, from:from, to:to, album:m[2], toAlbum:destination, clipId:c.id, classificationId:a.id, why:a.why, fixed:a.fixed });
     });
-    return { moves:moves, unsure:unsure, noIdx:noIdx, same:same, locked:locked, hidden:hidden, dup:dup, total:total, seen:total, todo:[], stale:[], albums:albums(), rv:"arc-v2" };
+    return { moves:moves, unsure:unsure, remaining:remaining, scoped:scoped, noIdx:noIdx, same:same, locked:locked, hidden:hidden, dup:dup, total:total, seen:total, todo:[], stale:[], albums:albums(), rv:"arc-v2" };
   }
   function buildPlan(){ /* คืน { moves:[{ name, size, from, to, album, toAlbum, clipId, why }], unsure:[], todo:[{c,album}], stale:[], noIdx, same, dup, hidden, locked, seen, total } */
     if(settings().mode === "arc") return arcPlan();
@@ -251,6 +259,12 @@
   var say = function(t, cls){ var p = $("orgMsg"); if(p){ p.textContent = t; p.className = "hint" + (cls ? " " + cls : ""); } };
   var openG = {}; /* กลุ่มที่กางอยู่ (จำไว้ตอนวาดใหม่) */
   function row(x, kind){ return '<button type="button" class="orgrow" data-pick="' + esc(x.clipId) + '" data-kind="' + kind + '"><b>' + esc(x.name) + "</b><small>" + esc(x.album) + (kind === "mv" ? " → " + esc(x.toAlbum) + "<br>" + esc(x.from) + "<br>→ " + esc(x.to) : "") + (x.why ? " · " + esc(x.why) : "") + (x.fixed ? " · เลือกเอง" : "") + "</small></button>"; }
+  function remainingRow(x){
+    var c = x.clipId && U.lib().find(function(c){ return c.id === x.clipId; });
+    var thumb = c && (c.cover || c.scenes && c.scenes[0] && c.scenes[0].thumb);
+    return '<div class="orgremain"><div class="orgrow">' + (thumb ? '<img class="orgthumb" src="' + esc(thumb) + '" alt="ปกคลิป" loading="lazy">' : '') + '<b>' + esc(x.name) + '</b><small>' + esc(x.from) + '<br>' + esc(x.why) + '</small></div>'
+      + (x.actionable ? '<button class="btn ghost small" data-pick="' + esc(x.clipId) + '" data-kind="remaining">' + (x.status === "hidden" ? 'เลิกซ่อนเพื่อจัดต่อ' : 'เลือกภาค / มูฟวี่เอง') + '</button>' : '') + '</div>';
+  }
   function group(id, title, rows, extra){ var on = !!openG[id]; return '<div class="orggrp"><div class="orggh"><button type="button" class="orgtg" data-g="' + id + '">' + title + "<span>" + (on ? "ย่อ" : "ดู") + "</span></button>" + (extra || "") + "</div>" + (on ? '<div class="orgrows">' + rows.join("") + "</div>" : "") + "</div>"; }
   var renderId = 0;
   async function render(){
@@ -298,7 +312,16 @@
     if(canMove && plan.moves.length) h += '<div class="orgbtns"><button class="btn ghost" id="orgTrial" type="button">ย้ายทดลอง ' + Math.min(TRIAL, plan.moves.length) + ' คลิป</button><button class="btn" id="orgAll" type="button">ย้ายทั้งหมด ' + plan.moves.length + "</button></div>";
     if(last && M) h += '<button class="btn ghost small" id="orgUndo" type="button" style="width:100%;margin-top:8px">เลิกทำการย้ายล่าสุด (' + last.items.length + " คลิป · " + new Date(last.at).toLocaleString("th-TH", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" }) + ")</button>";
     h += '<p class="hint" id="orgMsg"></p>';
-    if(plan.unsure.length) h += group("unsure", "รอตรวจสอบ <em>" + plan.unsure.length + "</em>", plan.unsure.map(function(x){ return row(x, "un"); }), "") + '<p class="hint tip">คลิปที่ AI ไม่แน่ใจ จะไม่ถูกย้าย จนกว่าคุณจะแตะเลือกอัลบั้มให้</p>';
+    if(pref.mode === "arc"){
+      h += '<h3>คลิปที่ยังอยู่ในอัลบั้มเดิม</h3><p class="hint">สแกนพบในขอบเขต ' + plan.scoped + ' ไฟล์ · อยู่ที่ปลายทางแล้ว ' + plan.same + ' · ยังอยู่ที่เดิม ' + plan.remaining.length + ' · พร้อมย้าย ' + plan.moves.length + '</p>';
+      h += '<button class="btn ghost small" id="orgReport">คัดลอกรายงานคลิปที่เหลือ</button>';
+      if(!plan.scoped) h += '<p class="hint warn">ยังไม่พบไฟล์ในโฟลเดอร์ต้นทางนี้ ตรวจพาธและกดสแกนโฟลเดอร์ที่เลือกอีกครั้ง</p>';
+      if(plan.remaining.length){
+        h += '<button class="btn ghost" id="orgRemaining" style="width:100%">' + (openG.remaining ? 'ซ่อน' : 'ดู') + 'คลิปที่เหลือพร้อมเหตุผล (' + plan.remaining.length + ')</button>';
+        if(openG.remaining) h += '<div id="orgRemainingList">' + plan.remaining.map(remainingRow).join('') + '</div>';
+      } else h += '<p class="hint">ไม่มีคลิปค้างในขอบเขตที่เลือก หากแกลเลอรียังมีไฟล์ในอัลบั้มเดิม ให้ตรวจว่าต้นทางครอบคลุมอัลบั้มนั้นและสแกนใหม่</p>';
+    }
+    if(plan.unsure.length || pref.mode === "arc") h += group("unsure", "รอตรวจสอบ <em>" + plan.unsure.length + "</em>", plan.unsure.map(function(x){ return row(x, "un"); }), "") + '<p class="hint tip">คลิปที่ AI ไม่แน่ใจ จะไม่ถูกย้าย จนกว่าคุณจะแตะเลือกอัลบั้มให้</p>';
     h += "</section>";
     if(j.pending) h += '<p class="hint err">มีการย้ายค้าง กำลังกู้สถานะจากบันทึกใน APK</p>';
     if(j.errors && j.errors.length) h += '<section class="orgsec"><h3>รายการที่ข้าม/ผิดพลาดล่าสุด</h3>' + j.errors.map(function(x){ return '<p class="hint">' + esc(x.name) + ': ' + esc(x.error) + '</p>'; }).join('') + '</section>';
@@ -327,6 +350,12 @@
   function pickFor(clipId){ /* แตะคลิปในแผน/ที่ไม่แน่ใจ = เลือกอัลบั้มเอง (fixed: AI ไม่ทับ) หรือไม่ย้าย */
     var c = U.lib().find(function(z){ return z.id === clipId; }); if(!c || busy) return;
     if(settings().mode === "arc"){
+      var entry = buildPlan().remaining.find(function(x){ return x.clipId === clipId && x.actionable; });
+      if(!entry && !buildPlan().moves.some(function(x){ return x.clipId === clipId; })) return;
+      if(c.hide){
+        if(c.hide === "trash") return;
+        MWDialog.confirm("คลิปนี้ถูกซ่อนไว้ ต้องการเลิกซ่อนเพื่อเลือกภาคและจัดไฟล์ต่อหรือไม่? ยังไม่ย้ายไฟล์", { ok:"เลิกซ่อน", cancel:"ยกเลิก" }).then(async function(ok){ if(ok && !busy){ delete c.hide; await FT.store.put(c); document.dispatchEvent(new CustomEvent("ft:lib")); pickFor(clipId); } }); return;
+      }
       FT.pick.open({ title:"เลือกภาค / มูฟวี่ / ตอนพิเศษ", placeholder:"ค้นหาชื่อ", icon:"folder", items:function(q){ var rows = [{ k:"keep", name:"ไม่ย้าย อยู่ที่เดิม" }, { k:"reset", name:"ล้างค่าที่เลือกเอง" }].concat(U.ARCS.filter(function(n){ return !/^(Movies|TV Specials|Filler)$/.test(n); }).map(function(n){ return { k:n, name:n }; })).filter(function(x){ return !q || x.name.toLowerCase().indexOf(q) >= 0; });
         if(q && !FT.classification.identify(q)) rows = rows.concat([{ k:"custom-movie:" + q, name:"ระบุชื่อมูฟวี่เอง: " + q }, { k:"custom-special:" + q, name:"ระบุชื่อตอนพิเศษเอง: " + q }]); return rows;
       }, onPick:async function(k){
@@ -359,6 +388,11 @@
       var dirs = Array.from(new Set(MWLocal.list().map(function(it){ return path(it.dir); }))).filter(function(d){ return safePath(d) && !/\/Meowrin\/library(?:\/|$)/.test(d); });
       FT.pick.open({ title:"เลือกต้นทาง / โฟลเดอร์รอจัด", icon:"folder", items:function(q){ return dirs.filter(function(d){ return !q || d.toLowerCase().indexOf(q) >= 0; }).map(function(d){ return { k:d, name:d.split("/").pop(), desc:d }; }); }, onPick:function(k){ saveSettings("source", k); render(); } });
     }
+    else if(id === "orgReport"){
+      var current = buildPlan(), report = JSON.stringify({ version:window.MW_VERSION || "9.29", source:settings().source, root:settings().root, scoped:current.scoped, atDestination:current.same, moves:current.moves.length, remaining:current.remaining, errors:load().errors || [] }, null, 2);
+      try{ if(!navigator.clipboard) throw new Error("no clipboard"); await navigator.clipboard.writeText(report); say("คัดลอกรายงานแล้ว วางส่งเพื่อช่วยตรวจรายการได้"); }catch(err){ MWDialog.copy(report); }
+    }
+    else if(id === "orgRemaining"){ openG.remaining = !openG.remaining; render(); }
     else if(id === "orgScan"){ try{ await MWLocal.scan(); render(); }catch(e){ say(e.message || String(e), "err"); } }
     else if(id === "orgTry") classify(plan.todo.slice(0, TRY_N));
     else if(id === "orgAiAll") classify(plan.todo);

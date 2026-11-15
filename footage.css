@@ -327,3 +327,4 @@ body.hasbsk main{padding-bottom:84px}
 /* Organize source paths remain usable on narrow phones. */
 .orgsec select,.orgsec input:not([type=checkbox]){display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:10px;border:1px solid var(--line-strong);border-radius:10px;background:var(--field);color:var(--text);font:inherit;margin-bottom:8px}
 .orgsec select{overflow:hidden;text-overflow:ellipsis}.orgsec label{overflow-wrap:anywhere}
+.orgremain{margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:10px}.orgremain .orgrow{border:0;padding:0;overflow:auto}.orgremain .btn{margin-top:8px}.orgthumb{float:left;width:64px;height:64px;object-fit:cover;border-radius:8px;margin:0 8px 8px 0}
