@@ -171,22 +171,12 @@
   /* ---------- ภาค (arc) ---------- */
   var UNSURE = "ยังไม่แน่ใจ";
   var ARCS = ["Romance Dawn", "Orange Town", "Syrup Village", "Baratie", "Arlong Park", "Loguetown", "Reverse Mountain", "Whisky Peak", "Little Garden", "Drum Island", "Alabasta", "Jaya", "Skypiea", "Long Ring Long Land", "Water 7", "Enies Lobby", "Thriller Bark", "Sabaody Archipelago", "Amazon Lily", "Impel Down", "Marineford", "Return to Sabaody", "Fish-Man Island", "Punk Hazard", "Dressrosa", "Zou", "Whole Cake Island", "Wano Country", "Egghead", "Movies", "TV Specials", "Filler"]; /* สามอันท้าย = ภาคพิเศษนอกเนื้อเรื่องหลัก (มูฟวี่/สเปเชียล/ฉากที่อนิเมะเติมเอง) */
-  var ARC_RX = [[/movie|film|stampede|strong world|one piece (gold|red|z)\b|heart of gold|dead end adventure|baron omatsuri|karakuri castle|sacred sword|episode of (alabasta|merry|chopper|nami|luffy|sabo|east blue|skypiea|sky island)/, "Movies"], [/tv special|special|3d2y|glorious island|nebulandia|dream soccer|fan letter/, "TV Specials"], [/filler|g-?8|ocean.?s dream|z.?s ambition|warship island|ice hunter|spa island/, "Filler"], [/return to sabaody|post.?war/, "Return to Sabaody"], [/romance dawn|shells town|alvida/, "Romance Dawn"], [/orange town|buggy/, "Orange Town"], [/syrup|kuro|captain kuro/, "Syrup Village"], [/baratie|don krieg/, "Baratie"], [/arlong|cocoyasi/, "Arlong Park"], [/logue ?town/, "Loguetown"], [/reverse mountain|laboon/, "Reverse Mountain"], [/whisk?e?y ?peak|baroque works intro/, "Whisky Peak"], [/little garden/, "Little Garden"], [/drum/, "Drum Island"], [/alabasta|arabasta/, "Alabasta"], [/jaya/, "Jaya"], [/skypiea|sky island/, "Skypiea"], [/long ring|davy back/, "Long Ring Long Land"], [/water ?(7|seven)|galley.?la/, "Water 7"], [/enies|buster call|cp9/, "Enies Lobby"], [/thriller/, "Thriller Bark"], [/sabaody|human auction/, "Sabaody Archipelago"], [/amazon lily/, "Amazon Lily"], [/impel/, "Impel Down"], [/marine ?ford|summit war|paramount/, "Marineford"], [/fish.?man|hody/, "Fish-Man Island"], [/punk hazard/, "Punk Hazard"], [/dress ?rosa|colosseum/, "Dressrosa"], [/\bzou\b/, "Zou"], [/whole cake|big mom/, "Whole Cake Island"], [/wano|onigashima/, "Wano Country"], [/egghead|vegapunk/, "Egghead"]];
-  function normArc(raw){
-    var s = String(raw || "").trim().replace(/\s+arc$/i, ""), low = s.toLowerCase(); if(!low || /^(unknown|none|n\/a|na|-|unsure|unclear)$/.test(low)) return "";
-    for(var i = 0; i < ARC_RX.length; i++) if(ARC_RX[i][0].test(low)) return ARC_RX[i][1];
-    return s.replace(/(^| )\w/g, function(m){ return m.toUpperCase(); }); /* ภาคที่ไม่อยู่ในรายชื่อ (สะกดแปลก/ตอนพิเศษ) เก็บชื่อตามที่ AI ตอบ */
-  }
+  ARCS = ARCS.concat(FT.classification.titles);
   function arcRank(n){ if(n === UNSURE) return 1000; var i = ARCS.indexOf(n); return i < 0 ? 500 : i; }
-  function arcOf(c){ /* { arc, sure } · ที่ผู้ใช้ตั้งเอง (c.arcFixed) ชนะเสมอ · AI: ต้องมีฉากที่บอกภาคพอ (≥25% ของฉาก) และภาคเดียวกัน ≥60% */
-    if(c.arcFixed && c.arc) return { arc:c.arc, sure:true };
-    if(c.arcAi && c.arcAi.arc) return { arc:c.arcAi.arc, sure:true }; /* AI ดูภาพคลิปแล้วบอกภาค (ปุ่ม ให้ AI ดูภาค) · ว่าง = ลองแล้วไม่แน่ใจ ไปดูป้ายภาคของฉากต่อ */
-    var t = {}, n = 0; (c.scenes || []).forEach(function(sc){ var a = normArc(sc.ai && sc.ai.arc); if(a){ t[a] = (t[a] || 0) + 1; n++; } });
-    var top = n ? Object.keys(t).sort(function(x, y){ return t[y] - t[x]; })[0] : "";
-    if(top && t[top] / n >= 0.6 && n >= Math.max(1, Math.ceil((c.scenes || []).length * 0.25))) return { arc:top, sure:true };
-    var sa = speechArc(c); if(sa && (sa.ai || sa.n >= 2 || sa.arc === top)) return { arc:sa.arc, sure:true, by:"speech" }; /* v8.59 ป้ายฉากไม่พอ → ใช้เสียง: AI ที่ดู+ฟังทั้งคลิปบอกภาค หรือบทพูดเอ่ยชื่อสถานที่ภาคเดียว ≥2 ครั้ง (หรือ 1 ครั้งที่ตรงกับป้ายฉาก) */
-    return { arc:top, sure:false };
+  function arcOf(c){ /* One shared conservative result for browsing, search and actual file moves. */
+    return FT.classification.resolve(c, { speech:speechArc });
   }
+
   /* ภาคจากเสียง (v8.59) · c.speech.arc = AI ที่ดู+ฟังตอบมาเอง (เลือกจาก ARCS) · ไม่มี = นับชื่อสถานที่ของภาคที่ถูกเอ่ยในบทพูด (ฟรี ไม่เรียก AI)
      เอ่ยหลายภาคปนกัน = ไม่ใช้ (เช่น คุยถึงอลาบาสต้าตอนอยู่ดรัม) · ชื่อตัวละครไม่นับ เพราะโผล่ข้ามภาค */
   var SP_ARC = [[/อ[ลร]าบาส[ตด]้?า|alabasta|arabasta/, "Alabasta"], [/วอเตอร์ ?(เซเว่น|เซเวน|7)|water ?(7|seven)/, "Water 7"], [/เอนิเอส|เอเนียส|enies ?lobby|บัสเตอร์คอล|buster call/, "Enies Lobby"],

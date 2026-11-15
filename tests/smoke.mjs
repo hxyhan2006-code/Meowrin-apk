@@ -40,11 +40,11 @@ check('ไม่มี confirm/alert/prompt ของเบราว์เซอ
 
 // ---------- เปิดหน้าในเบราว์เซอร์ ----------
 let pw;
-try { pw = await import('playwright'); } catch { pw = createRequire(import.meta.url)(join(execSync('npm root -g').toString().trim(), 'playwright')); }
+try { pw = await import('playwright'); } catch { pw = createRequire(import.meta.url)('playwright'); }
 const chromium = pw.chromium || pw.default?.chromium;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
-const server = createServer((req, res) => { let p = join(ROOT, decodeURIComponent(req.url.split('?')[0])); if (existsSync(p) && statSync(p).isDirectory()) p = join(p, 'index.html'); if (!existsSync(p)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': MIME[extname(p)] || 'application/octet-stream' }); res.end(readFileSync(p)); });
-await new Promise((ok) => server.listen(0, ok)); const base = 'http://localhost:' + server.address().port;
+const server = createServer((req, res) => { const url = decodeURIComponent(req.url.split('?')[0]); if (/(^|\/)\.|^\/(wrap|tools|tests|node_modules)(\/|$)/.test(url)) { res.writeHead(403); res.end(); return; } let p = join(ROOT, url); if (existsSync(p) && statSync(p).isDirectory()) p = join(p, 'index.html'); if (!existsSync(p)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': MIME[extname(p)] || 'application/octet-stream' }); res.end(readFileSync(p)); });
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok)); const base = 'http://localhost:' + server.address().port;
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 const context = await browser.newContext({ viewport: { width: 380, height: 820 } }); // ทุกหน้าใช้ที่เก็บข้อมูลเดียวกัน (เสียงที่เซ็ตไว้ในหน้าหลักเห็นในหน้าอื่น)
 const GLYPH = /[\u{1F300}-\u{1FAFF}⚠✂⚙⏹⏳☁⬇★☆✓✗✕▶❚]/u;
@@ -342,12 +342,12 @@ try {
   check('อัลบั้มแบบตัวละคร: Luffy 3 คลิป (Zoro เจอ 1 คลิป ไม่ทำอัลบั้ม)', /^Luffy:3 คลิป$/.test(ch), ch);
   await al.click('#alSeg [data-m=arc]'); await al.waitForTimeout(300);
   const ar = await al.evaluate(() => [...document.querySelectorAll('#alGrid .album')].map((x) => x.querySelector('b').textContent + ':' + x.querySelector('small').textContent.split(' · ')[0]).join(','));
-  check('อัลบั้มแบบภาค: Alabasta 1 (ชื่อภาคต่างกัน "Alabasta arc" รวมกัน) · Enies Lobby 1 · ยังไม่แน่ใจ 1 (ไม่มีป้ายภาค)', ar === 'Alabasta:1 คลิป,Enies Lobby:1 คลิป,ยังไม่แน่ใจ:1 คลิป', ar);
+  check('อัลบั้มแบบภาค: Alabasta 1 (รวมชื่อ Alabasta arc) · รอตรวจสอบ 2 (ข้อมูลภาคไม่พอ)', ar === 'Alabasta:1 คลิป,ยังไม่แน่ใจ:2 คลิป', ar);
   await al.click('#alGrid .album:last-child'); await al.waitForTimeout(200);
   await al.click('#alSel'); await al.click('#alvGrid .clip'); await al.waitForTimeout(150);
-  await al.click('#alMove'); await al.waitForTimeout(200); await al.locator('#pkList .alrow', { hasText: 'Alabasta' }).click(); await al.waitForTimeout(600);
+  await al.click('#alMove'); await al.waitForTimeout(200); await al.locator('#pkList [data-k=Alabasta]').click(); await al.waitForTimeout(600);
   const mv = await al.evaluate(() => ({ b: FT.ui.lib().find((c) => c.name === 'b.mp4'), names: [...document.querySelectorAll('#alGrid .album')].map((x) => x.querySelector('b').textContent + ':' + x.querySelector('small').textContent.split(' · ')[0]).join(','), home: !document.getElementById('alHome').hidden }));
-  check('อัลบั้มแบบภาค: เลือกคลิปที่ไม่แน่ใจ แล้วย้ายเข้า Alabasta → ล็อกภาค (arcFixed) และกลับหน้ารวมที่จัดกลุ่มใหม่', mv.b.arc === 'Alabasta' && mv.b.arcFixed === true && mv.home && /Alabasta:2 คลิป/.test(mv.names) && !/ยังไม่แน่ใจ/.test(mv.names), JSON.stringify(mv));
+  check('อัลบั้มแบบภาค: เลือกคลิปที่ไม่แน่ใจ แล้วย้ายเข้า Alabasta → ล็อกภาค (arcFixed) และกลับหน้ารวมที่จัดกลุ่มใหม่', mv.b.arc === 'Alabasta' && mv.b.arcFixed === true && mv.home && /Alabasta:2 คลิป/.test(mv.names) && /ยังไม่แน่ใจ:1 คลิป/.test(mv.names), JSON.stringify(mv));
   // v8.2: แท็บเหลือ 4 (อัลบั้ม/ค้นหา/ผู้กำกับ/ตั้งค่า) · ชื่อหัวหน้าตามแท็บ · ส่วนทำดัชนีเองย้ายเป็นแถบพับในตั้งค่า (ปุ่มเดิมยังอยู่ครบ)
   await al.click('.tabs [data-p=set]'); await al.waitForTimeout(150);
   const t82 = await al.evaluate(() => ({ tabs: [...document.querySelectorAll('.tabs button')].map((b) => b.textContent).join('|'), h1: document.getElementById('pgTitle').textContent, inSet: !!document.querySelector('#p-set #p-idx #startBtn') && !!document.querySelector('#p-set #p-idx #filesDocsBtn') }));
@@ -479,8 +479,8 @@ try {
   await dp.close();
   // v8.87 จัดอัลบั้มใหม่ (footage-organize.js) ตามอัลบั้มเดิมของ Han + กติกาที่แก้ได้: หน้าเต็มจอ · AI อ่านดัชนี+บทพูดแล้วบอกอัลบั้ม (ไม่ส่งรูป) · ไม่แน่ใจ = ไม่ย้าย ให้เลือกเอง · อัลบั้มล็อก (Oda) ไม่แตะ · ยังไม่แยก = ย้ายออกอย่างเดียว · ย้ายด้วย MediaScan.move · ย้ายทดลอง · เลิกทำ · ไม่มีสิทธิ์ = ปุ่มขอสิทธิ์
   const og = await context.newPage(); const ogErr = []; og.on('pageerror', (e) => ogErr.push(e.message));
-  await og.addInitScript(() => { window.__mv = []; window.__perm = { granted: true }; window.__req = 0; window.Capacitor = { isNativePlatform: () => true, isPluginAvailable: () => true,
-    Plugins: { Filesystem: {}, Media: { getAlbums: async () => ({ albums: [] }) }, MediaScan: { hasAccess: async () => window.__perm, requestAccess: async () => { window.__req++; }, move: async (o) => { const er = window.__mvErr && window.__mvErr(o); if (er) throw new Error(er); window.__mv.push([o.from, o.to]); } } } }; });
+  await og.addInitScript(() => { window.__mv = []; window.__perm = { granted: true }; window.__req = 0; window.__receipts = {}; window.Capacitor = { isNativePlatform: () => true, isPluginAvailable: () => true,
+    Plugins: { Filesystem: {}, Media: { getAlbums: async () => ({ albums: [] }) }, MediaScan: { moveStatus: async (o) => ({ state: window.__receipts[o.operationId] || "unknown" }), hasAccess: async () => window.__perm, requestAccess: async () => { window.__req++; }, move: async (o) => { const er = window.__mvErr && window.__mvErr(o); if (er) { window.__receipts[o.operationId] = "failed"; throw new Error(er); } window.__receipts[o.operationId] = "done"; window.__mv.push([o.from, o.to]); } } } }; });
   await og.goto(base + '/footage.html'); await og.waitForFunction(() => window.FT && FT.organize && document.getElementById('orgBtn'), null, { timeout: 20000 }); await og.waitForTimeout(500);
   await og.evaluate(() => {
     const D = '/storage/emulated/0/Pictures/Gallery/owner/', mk = (id, name, size, album, who, sum) => ({ id, name, size, album, duration: 9, status: 'done', lastModified: 1, cover: '', scenes: [{ s: 0, e: 3, thumb: '', ai: { characters: [who], summary_th: sum } }], speech: { segs: [{ s: 0, e: 2, t: 'ประโยคทดสอบ ' + id, who }] } });
@@ -882,7 +882,7 @@ try {
   const dq = await context.newPage();
   await dq.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, isPluginAvailable: () => true, Plugins: { Media: { getAlbums: async () => ({ albums: [{ name: 'luffy', identifier: '/s/Pictures/Gallery/owner/luffy' }, { name: 'zoro', identifier: '/s/Pictures/Gallery/owner/zoro' }] }) },
     Filesystem: { stat: async () => { throw new Error('nope'); }, writeFile: async () => {}, readdir: async ({ path, directory }) => { if (directory === 'DOCUMENTS') { if (path === 'Meowrin/library') return { files: [{ name: 'luffy', type: 'directory' }, { name: 'bad', type: 'directory' }] }; if (path === 'Meowrin/library/luffy') return { files: [{ name: 'dup.mp4', type: 'file', size: 90, uri: 'file:///docs/Meowrin/library/luffy/dup.mp4' }] }; throw new Error('EACCES'); }
-      return { files: [{ name: 'dup.mp4', type: 'file', size: 90, uri: 'file:///s/Pictures/Gallery/owner/x/dup.mp4' }] }; } } } }; });
+      return { files: [{ name: 'dup.mp4', type: 'file', size: 90, uri: 'file://' + path + '/dup.mp4' }] }; } } } }; });
   await dq.goto(base.replace('localhost', '127.0.0.1') + '/footage.html'); await dq.waitForFunction(() => window.MWLib && window.MWLocal && window.FT && FT.ui, null, { timeout: 20000 });
   const dqr = await dq.evaluate(async () => { await MWLocal.scan(); return { todo: MWLib.todo().length, list: MWLocal.list().filter((f) => f.name === 'dup.mp4').length, bad: MWLocal.libInfo().bad }; });
   check('สแกนสำเนา: คลิปซ้ำข้ามอัลบั้มนับว่ามีสำเนาทั้งสองรายการ · โฟลเดอร์สำเนาที่อ่านไม่ได้ถูกจดไว้', dqr.todo === 0 && dqr.list === 2 && dqr.bad.length === 1 && /^bad:/.test(dqr.bad[0]), JSON.stringify(dqr));

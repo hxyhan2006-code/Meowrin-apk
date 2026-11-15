@@ -39,14 +39,33 @@
   }
   function uriOf(c){ return addrOf(c); } /* ที่อยู่ไฟล์ (file://) ให้สตูดิโอเก็บลงโปรเจกต์ */
   function urlOf(c){ var u = addrOf(c); return u ? fileUrl(u) : null; } /* ที่อยู่ที่ <video> เล่นได้ หรือ null */
-  async function scan(onStep){
+  var scanPromise = null;
+  function scan(onStep){ if(scanPromise) return scanPromise; scanPromise = scanImpl(onStep).finally(function(){ scanPromise = null; }); return scanPromise; }
+  async function scanImpl(onStep){
     var M = plug("Media"), F = plug("Filesystem"); if(!M || !F) throw new Error("ใช้ได้เฉพาะในแอพ APK");
-    var albums = (await M.getAlbums()).albums || [], next = {}, items = [], seen = {}, files = 0, n = 0;
+    var albums = [];
+    try{ albums = (await M.getAlbums()).albums || []; }catch(e){ if(!(MWStore.get("mw_org_settings_v2", {}) || {}).source) throw e; }
+    var next = {}, items = [], seen = {}, files = 0, n = 0;
     for(var i = 0; i < albums.length; i++){
       var p = albums[i].identifier; if(!p || seen[p] || /\/Meowrin\/library(\/|$)/.test(p)) continue; /* โฟลเดอร์สำเนาของแอพ MediaStore ก็ลิสต์เป็นอัลบั้ม · ข้ามตรงนี้ เพราะสแกนแยกด้านล่าง ไม่งั้นคลิปขึ้นซ้ำ 2 ชุด */ seen[p] = 1; n++; if(onStep) onStep(i + 1, albums.length);
       try{ ((await F.readdir({ path:p })).files || []).forEach(function(f){ if(f.type !== "directory" && f.uri && VEXT.test(f.name) && !HIDDEN.test(f.name)){ next[key(f.name, f.size)] = f.uri; items.push({ name:f.name, size:f.size, mtime:f.mtime || 0, uri:f.uri, album:albums[i].name || p.split("/").pop(), dir:p + "/" }); files++; } }); }
       catch(e){ /* โฟลเดอร์ที่อ่านไม่ได้ ข้าม */ }
     }
+    // Remember selected intake/output directories, including newly created albums not yet in MediaStore.
+    var prefs = MWStore.get("mw_org_settings_v2", {}) || {}, visited = new Set(items.map(function(it){ return it.uri; })), walked = new Set();
+    async function walk(p){
+      p = String(p || "").replace(/\/$/, ""); if(!/^\/storage\//.test(p) || /(^|\/)\.\.?(\/|$)/.test(p) || /\/Meowrin\/library(?:\/|$)/.test(p) || walked.has(p)) return;
+      walked.add(p);
+      var entries; try{ entries = (await F.readdir({ path:p })).files || []; }catch(e){ if(p === String(prefs.source || "").replace(/\/$/, "")) throw new Error("อ่านโฟลเดอร์ต้นทางไม่ได้: " + p + " · ตรวจชื่อโฟลเดอร์และสิทธิ์เข้าถึงไฟล์ทั้งหมด"); return; }
+      for(var j = 0; j < entries.length; j++){ var f = entries[j]; if(HIDDEN.test(f.name)) continue;
+        if(f.type === "directory"){ await walk(p + "/" + f.name); continue; }
+        if(!f.uri || !VEXT.test(f.name) || visited.has(f.uri)) continue;
+        visited.add(f.uri); next[key(f.name, f.size)] = f.uri; items.push({ name:f.name, size:f.size, mtime:f.mtime || 0, uri:f.uri, album:p.split("/").pop(), dir:p + "/" }); files++;
+      }
+    }
+    await walk(prefs.source); await walk(prefs.root);
+    var pending = (MWStore.get("mw_org_v1", {}) || {}).pending;
+    var unique = new Set(); items = items.filter(function(it){ if(pending && it.dir + it.name === pending.to) return false; if(unique.has(it.uri)) return false; unique.add(it.uri); return true; }); files = items.length; next = {}; items.forEach(function(it){ next[key(it.name, it.size)] = it.uri; });
     var byK = {}; items.forEach(function(it){ var k0 = key(it.name, it.size); (byK[k0] = byK[k0] || []).push(it); }); var inLib = 0, libBad = []; /* คลิปชื่อ+ขนาดเดียวกันอยู่ได้หลายอัลบั้ม → เก็บเป็นลิสต์ ติดป้าย lib ให้ทุกอัน (เดิมติดแค่อันสุดท้าย อันอื่นถูกนับว่าขาดสำเนา) */
     try{ var top = (await F.readdir({ path:LIBROOT, directory:"DOCUMENTS" })).files || []; /* สำเนาในแอพ (v8.10): เล่นจากสำเนาก่อนไฟล์ต้นฉบับ · ต้นฉบับถูกลบแล้วก็ยังอยู่ในอัลบั้ม */
       for(var d = 0; d < top.length; d++){ if(top[d].type !== "directory") continue;
@@ -81,6 +100,6 @@
     $("locScan").addEventListener("click", run);
     $("locFold").addEventListener("toggle", function(){ if(this.open) render(); }); /* ดัชนีโหลดทีหลัง ตัวเลขจับคู่อัปเดตตอนเปิดแผง */
     render();
-    if(native() && (MWStore.get(KEY, {}) || {}).auto) run(); /* เคยสแกนสำเร็จแล้ว (สิทธิ์ได้แล้ว) = สแกนเองตอนเปิดหน้า */
+    if(native()) run(); /* สแกนไฟล์ใหม่เมื่อเปิดหน้า ขอสิทธิ์ผ่าน Media ในครั้งแรก */
   }
 })();

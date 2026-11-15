@@ -324,3 +324,6 @@ details.fold.step>summary .st small{display:block;margin-top:3px;font-family:"IB
 body.hasbsk main{padding-bottom:84px}
 #bskSheet .row .btn{white-space:nowrap;padding:0 8px}
 .card .sps .spwho.empty,#spPanel .spwho.empty{opacity:.4;border-style:dashed;font-weight:400;padding:1px 8px}.card .sps .spwho.empty{padding:1px 7px}
+/* Organize source paths remain usable on narrow phones. */
+.orgsec select,.orgsec input:not([type=checkbox]){display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:10px;border:1px solid var(--line-strong);border-radius:10px;background:var(--field);color:var(--text);font:inherit;margin-bottom:8px}
+.orgsec select{overflow:hidden;text-overflow:ellipsis}.orgsec label{overflow-wrap:anywhere}

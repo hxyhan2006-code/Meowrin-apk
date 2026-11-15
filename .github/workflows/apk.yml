@@ -23,6 +23,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: ตรวจการจัดอัลบั้มและชุดไฟล์
+        run: |
+          node tests/organize.test.mjs
+          node bump-version.mjs --check
       - name: เตรียมโฟลเดอร์ห่อแอพ
         env:
           MODE: ${{ github.event.inputs.mode }}
@@ -60,98 +64,7 @@ jobs:
           import os
           d = "android/app/src/main/java/com/han/meowrin"
           assert os.path.isdir(d), "ไม่เจอโฟลเดอร์ java ของแอพ: " + d
-          open(d + "/MediaScanPlugin.java", "w", encoding="utf-8").write('''package com.han.meowrin;
-
-          import android.content.Intent;
-          import android.media.MediaScannerConnection;
-          import android.net.Uri;
-          import android.os.Build;
-          import android.os.Environment;
-          import android.provider.Settings;
-          import com.getcapacitor.JSObject;
-          import com.getcapacitor.Plugin;
-          import com.getcapacitor.PluginCall;
-          import com.getcapacitor.PluginMethod;
-          import com.getcapacitor.annotation.CapacitorPlugin;
-          import java.io.File;
-          import java.io.FileInputStream;
-          import java.io.FileOutputStream;
-
-          @CapacitorPlugin(name = "MediaScan")
-          public class MediaScanPlugin extends Plugin {
-              @PluginMethod
-              public void scan(final PluginCall call) {
-                  String path = call.getString("path");
-                  if (path == null) { call.reject("path is required"); return; }
-                  if (path.startsWith("file://")) path = Uri.decode(path.substring(7));
-                  String mime = call.getString("mime", "video/mp4");
-                  MediaScannerConnection.scanFile(getContext(), new String[] { path }, new String[] { mime }, new MediaScannerConnection.OnScanCompletedListener() {
-                      @Override
-                      public void onScanCompleted(String p, Uri uri) {
-                          JSObject r = new JSObject();
-                          r.put("path", p);
-                          r.put("uri", uri == null ? "" : uri.toString());
-                          r.put("indexed", uri != null);
-                          call.resolve(r);
-                      }
-                  });
-              }
-
-              private String plain(String p) {
-                  return p != null && p.startsWith("file://") ? Uri.decode(p.substring(7)) : p;
-              }
-
-              @PluginMethod
-              public void hasAccess(PluginCall call) {
-                  JSObject r = new JSObject();
-                  r.put("granted", Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager());
-                  call.resolve(r);
-              }
-
-              @PluginMethod
-              public void requestAccess(PluginCall call) {
-                  if (Build.VERSION.SDK_INT >= 30) {
-                      Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getContext().getPackageName()));
-                      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                      getContext().startActivity(i);
-                  }
-                  call.resolve();
-              }
-
-              // ย้ายไฟล์: rename ก่อน (เร็ว ไม่กินที่) ไม่ได้ค่อยก๊อป+ตรวจขนาด+ลบต้นทาง · ไม่ทับไฟล์ปลายทาง · แจ้งแกลเลอรีทั้งที่เก่าและใหม่
-              @PluginMethod
-              public void move(PluginCall call) {
-                  String from = plain(call.getString("from")), to = plain(call.getString("to"));
-                  if (from == null || to == null) { call.reject("from/to is required"); return; }
-                  File src = new File(from), dst = new File(to);
-                  if (!src.isFile()) { call.reject("source missing: " + from); return; }
-                  if (dst.exists()) { call.reject("target exists: " + to); return; }
-                  File dir = dst.getParentFile();
-                  if (dir != null && !dir.exists() && !dir.mkdirs()) { call.reject("cannot create folder: " + dir); return; }
-                  boolean ok = src.renameTo(dst);
-                  if (!ok) {
-                      try {
-                          try (FileInputStream in = new FileInputStream(src); FileOutputStream out = new FileOutputStream(dst)) {
-                              byte[] buf = new byte[1 << 20];
-                              int n;
-                              while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                              out.getFD().sync();
-                          }
-                          if (dst.length() != src.length()) { dst.delete(); call.reject("copy size mismatch"); return; }
-                          if (!src.delete()) { dst.delete(); call.reject("cannot delete source"); return; }
-                      } catch (Exception e) {
-                          dst.delete();
-                          call.reject("move failed: " + e);
-                          return;
-                      }
-                  }
-                  MediaScannerConnection.scanFile(getContext(), new String[] { from, to }, null, null);
-                  JSObject r = new JSObject();
-                  r.put("to", to);
-                  call.resolve(r);
-              }
-          }
-          ''')
+          # Native file operations are maintained and tested as source in tools/android/java.
           open(d + "/MainActivity.java", "w", encoding="utf-8").write('''package com.han.meowrin;
 
           import android.os.Bundle;

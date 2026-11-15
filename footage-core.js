@@ -210,7 +210,7 @@
     " \"arc\":\"One Piece arc name if you recognize it, else empty\",\"event\":\"short English name of the canon moment if you recognize it (e.g. Luffy punches Arlong), else empty\",",
     " \"issues\":[\"only those present: watermark, subtitles, blurry, text, black, screen (screen-recording artifacts: video-player play button/progress bar/timestamp, browser or phone UI, app borders, phone status bar)\"],",
     " \"tags_en\":[\"3-8 lowercase tags\"],\"tags_th\":[\"3-8 Thai tags e.g. ตกใจ, หัวเราะ, ต่อสู้, ร้องไห้, กิน\"],\"summary_th\":\"one short Thai sentence saying WHO does or feels WHAT (and how it changes from start to end if it does), starting with that character's Thai name, e.g. ลูฟี่ตกใจแล้วหัวเราะ (do not bury the subject: if a marine is shocked by Luffy, say ทหารเรือตกใจ, not ลูฟี่ตกใจ)\"}]}",
-    "Rules: name a character only when reasonably sure, otherwise describe them in tags (e.g. marine soldier). Never guess arc/event: leave empty if unsure.",
+    "Rules: name a character only when reasonably sure, otherwise describe them in tags (e.g. marine soldier). For arc use the exact story arc, movie title (e.g. Film Red, Strong World), or TV special title (e.g. 3D2Y, Heart of Gold), never generic Movies or TV Specials. Never guess arc/event: leave empty if unsure.",
     "List every notable visible character. One entry per scene number."
   ].join("\n");
   /* ส่งหลายฉากในคำขอเดียว (ประหยัดกว่า และ AI เห็นบริบทต่อเนื่องของคลิป) */
@@ -229,7 +229,7 @@
       " \"usable\":<1 unusable..5 perfect for editing: sharp, clean, well framed>,\"multi\":<true if frames show clearly different shots/cuts inside this scene>,",
       " \"issues\":[\"watermark|subtitles|blurry|text|black|screen (video-player UI / screen-recording artifacts: play button, progress bar, phone or browser UI)\"],\"objects\":[\"key props/vehicles: sword, ship, hat...\"],\"text\":\"readable on-screen text or empty\",",
       " \"tags_en\":[\"3-8 lowercase tags\"],\"tags_th\":[\"3-8 Thai tags\"],\"summary_th\":\"one short Thai sentence: WHO does or feels WHAT, and how it changes from start to end; start with the character's Thai name\"}]}",
-      "Never guess arc/event: leave empty if unsure. One entry per scene number."
+      "For arc use the exact story arc, movie title (e.g. Film Red, Strong World), or TV special title (e.g. 3D2Y, Heart of Gold), never generic Movies or TV Specials. Never guess arc/event: leave empty if unsure. One entry per scene number."
     ].join("\n");
   }
   async function describe(chunk, album, dur){

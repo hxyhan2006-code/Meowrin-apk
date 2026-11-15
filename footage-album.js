@@ -177,7 +177,7 @@
   });
   /* ---------- ให้ AI ดูภาคของคลิปที่ยังไม่แน่ใจ (โหมดภาค) · ไม่เดา: ไม่แน่ใจ = ว่าง · ผลเก็บที่ c.arcAi · ลองแล้วไม่ซ้ำ ---------- */
   var arcRun = false, arcStopF = false, arcMsg = "";
-  function arcTodo(){ var seen = new Set(); return allE.filter(function(e){ if(!done(e) || e.c.hide || seen.has(e.c)) return false; seen.add(e.c); return !arcOf(e.c).sure && !e.c.arcAi && e.c.scenes.some(function(sc){ return sc.img || sc.thumb; }); }); } /* คลิปละครั้ง (ไฟล์ก๊อปหลายโฟลเดอร์ใช้ดัชนีเดียวกัน ไม่จ่ายซ้ำ) · ข้ามคลิปที่ซ่อน */
+  function arcTodo(){ var seen = new Set(); return allE.filter(function(e){ if(!done(e) || e.c.hide || seen.has(e.c)) return false; seen.add(e.c); return !e.c.arcFixed && !e.c.organizeKeep && !e.c.orgPlaced && !arcOf(e.c).sure && !e.c.arcAi && e.c.scenes.some(function(sc){ return sc.img || sc.thumb; }); }); } /* คลิปละครั้ง (ไฟล์ก๊อปหลายโฟลเดอร์ใช้ดัชนีเดียวกัน ไม่จ่ายซ้ำ) · ข้ามคลิปที่ซ่อน */
   function arcFrames(c){ var s = c.scenes.filter(function(x){ return x.img || x.thumb; }), pick = s.length <= 3 ? s : [s[0], s[Math.floor(s.length / 2)], s[s.length - 1]]; return pick.map(function(x){ return x.img || x.thumb; }); }
   function arcStrip(){
     var el = $("alArc"); el.hidden = mode !== "arc"; if(mode !== "arc") return;
@@ -198,7 +198,9 @@
         for(var t = 0; t < 2 && !r; t++){ /* ตอบเพี้ยน (ไม่ใช่ JSON) = ลองอีกรอบ ไม่ล้มทั้งงาน · ค่าที่จ่ายไปแล้วนับด้วย */
           try{ r = await FT.classifyArcs(items, ARCS); }catch(err){ if(err.cost) cost += err.cost; if(err.budget) throw err; lastErr = err; } }
         if(!r){ failB++; if(failB >= 3) throw lastErr; n += g.length; arcMsg = n + "/" + todo.length + " · ข้ามชุดที่ AI ตอบไม่ได้ " + failB + " ชุด (คลิปเหล่านั้นยังค้าง กดทำใหม่ได้)"; arcStrip(); continue; }
-        failB = 0; cost += r.cost; g.forEach(function(en, k){ var ar = r.map[k + 1] || ""; en.c.arcAi = { arc:ar, at:Date.now() }; if(ar) hit++; dirty.push(en.c); });
+        failB = 0; cost += r.cost; g.forEach(function(en, k){ var ar = r.map[k + 1] || ""; var latest = U.lib().find(function(c){ return c.id === en.c.id; }) || en.c;
+          if(latest.arcFixed || latest.organizeKeep) return;
+          latest.arcAi = { arc:ar, at:Date.now() }; if(ar) hit++; dirty.push(latest); });
         await FT.store.putMany(dirty); dirty = []; n += g.length; arcMsg = n + "/" + todo.length + " · ได้ภาค " + hit + " · ใช้ " + U.money(cost); build(); arcStrip();
       }
       arcMsg = (arcStopF ? "หยุดแล้ว" : "เสร็จรอบนี้") + ": ดู " + n + " คลิป ได้ภาค " + hit + " คลิป ใช้ " + U.money(cost);
@@ -239,7 +241,7 @@
       items:function(q){ var rows = [{ k:"", name:"ให้ AI ตัดสินใจ (ล้างที่ตั้งเอง)", sub:"", on:false }].concat(ARCS.map(function(n){ return { k:n, name:n, sub:"", on:false }; }));
         return rows.filter(function(r){ return !q || r.name.toLowerCase().indexOf(q) >= 0; }); },
       onPick:async function(k){
-        try{ for(var i = 0; i < picks.length; i++){ var c = picks[i].c; if(k){ c.arc = k; c.arcFixed = true; } else { c.arc = ""; c.arcFixed = false; } await FT.store.put(c); } }
+        try{ for(var i = 0; i < picks.length; i++){ var c = picks[i].c; delete c.orgPlaced; c.organizeKeep = false; if(k){ c.arc = k; c.arcFixed = true; } else { c.arc = ""; c.arcFixed = false; } await FT.store.put(c); } }
         catch(err){ await MWDialog.alert("บันทึกไม่ได้: " + (err.message || err)); return; }
         sel = null; dirty = true; history.back(); document.dispatchEvent(new CustomEvent("ft:lib")); /* ปิดอัลบั้ม กลับหน้ารวมที่จัดกลุ่มใหม่แล้ว · แผงจัดอัลบั้มใหม่เห็นภาคที่ตั้งเอง */
       } });

@@ -70,6 +70,17 @@ window.addEventListener("load", function(){ try{
     /* อ่านค่า (ได้สำเนาใหม่ทุกครั้งเหมือน JSON.parse(localStorage) เดิม) */
     get:function(k, d){ var s = mem[k]; if(s == null) return d; try{ return JSON.parse(s); }catch(e){ return d; } },
     set:function(k, v){ var s = JSON.stringify(v); if(s === undefined) return S.del(k); mem[k] = s; mark(k); local(k, s); if(bc) bc.postMessage({ k:k, s:s }); emit(k); return true; },
+    // File operations must wait for an actual database commit, not the async cache flush.
+    setDurable:function(k, v){
+      var serialized = JSON.stringify(v);
+      if(!db){ try{ localStorage.setItem(k, serialized); S.set(k, v); return Promise.resolve(); }catch(e){ return Promise.reject(e); } }
+      return new Promise(function(resolve, reject){
+        try{ var t = db.transaction(ST, "readwrite"); t.objectStore(ST).put(serialized, k);
+          t.oncomplete = function(){ S.set(k, v); resolve(); };
+          t.onerror = t.onabort = function(){ reject(t.error || new Error("บันทึกสถานะไม่ได้")); };
+        }catch(e){ reject(e); }
+      });
+    },
     del:function(k){ delete mem[k]; mark(k); local(k, null); if(bc) bc.postMessage({ k:k, s:null }); emit(k); return true; },
     keys:function(){ return Object.keys(mem); },
     raw:function(k){ return mem[k]; },              /* ข้อความ JSON ดิบ (ใช้ตอนสำรอง) */
