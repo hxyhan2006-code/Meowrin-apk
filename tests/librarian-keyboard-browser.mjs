@@ -55,7 +55,34 @@ try{
   await page.waitForTimeout(150);
   const closed=await read();
   assert.ok(closed.height>=780 && closed.top<=1,JSON.stringify(closed));
+  // Xiaomi-style overlay: pretend Gboard covers the bottom, but do not shrink either viewport or emit resize.
+  await input.focus();
+  await input.fill('ลองพิมพ์ตอนคีย์บอร์ดบังจอ');
+  const fallback=await page.evaluate(()=>{
+    const d=document.getElementById('sceneChat'), btn=document.getElementById('sceneChatGo').getBoundingClientRect(), inp=document.getElementById('sceneChatQ').getBoundingClientRect();
+    const overlay=document.createElement('div');overlay.id='mockAndroidOverlay';
+    overlay.style.cssText='position:fixed;z-index:100;left:0;right:0;top:488px;bottom:0;background:#25282d;';
+    d.append(overlay);
+    const target=document.elementFromPoint(btn.x+btn.width/2,btn.y+btn.height/2)?.closest('button')?.id;
+    return {btn:btn.bottom,input:inp.bottom,cover:overlay.getBoundingClientRect().top,layout:innerHeight,visual:visualViewport.height,target};
+  });
+  assert.equal(fallback.layout,fallback.visual,'second case must not report a viewport change');
+  assert.ok(fallback.btn<fallback.cover && fallback.input<fallback.cover && fallback.target==='sceneChatGo',JSON.stringify(fallback));
+  assert.equal(await page.evaluate(()=>document.getElementById('sceneChatQ').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true}))),true);
+  await send.click(); // do not remove the mock keyboard before hitting the send button
+  await page.waitForFunction(()=>document.querySelectorAll('.turn-cost').length===2);
+  await page.evaluate(()=>document.getElementById('mockAndroidOverlay').remove());
+  await page.waitForFunction(()=>!document.getElementById('sceneChat').classList.contains('scene-compose-top'));
+  await input.fill('ส่งด้วยปุ่มคีย์บอร์ด');
+  await input.press('Enter');
+  await page.waitForFunction(()=>document.querySelectorAll('.turn-cost').length===3);
   await page.locator('#sceneChatClose').click(); await page.locator('#sceneChat').waitFor({state:'hidden'});
+  await page.setViewportSize({width:640,height:820});
+  await page.evaluate(()=>{ window.Capacitor={getPlatform:()=> 'android'}; });
+  await page.locator('#sceneChatOpen').click(); await input.fill('ทดสอบ WebView Android ที่จอกว้าง');
+  const wide=await read();
+  assert.ok(wide.composer<380 && wide.send<380,JSON.stringify(wide));
+  await page.locator('#sceneChatClose').click();
   assert.deepEqual(errors,[]);
-  console.log('PASS: visual-only Android keyboard resize, scroll offset, multiline input, send and close restore.');
+  console.log('PASS: visual-only Android keyboard resize, unchanged viewport with covering keyboard, multiline and Enter/IME send, and close restore.');
 }finally{await browser.close();server.close();}

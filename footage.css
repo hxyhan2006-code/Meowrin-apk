@@ -427,3 +427,16 @@ body.hasbsk main{padding-bottom:84px}
 #sceneChat.scene-chat-keyboard .scene-chat-empty h3 { font-size:19px; }
 #sceneChat.scene-chat-keyboard .scene-chat-empty p { margin-bottom:4px; }
 #sceneChat.scene-chat-keyboard .scene-chat-sug { min-height:44px; }
+
+/* Native Android fallback: Android may overlay the lower screen without delivering geometry changes. */
+#sceneChat[open].scene-compose-top { grid-template-rows:auto auto minmax(0,1fr); }
+#sceneChat.scene-compose-top > .scene-chat-header { grid-row:1; }
+#sceneChat.scene-compose-top > .scene-chat-dock {
+  grid-row:2; padding-bottom:6px; border-bottom:1px solid #ffffff0d;
+}
+#sceneChat.scene-compose-top #sceneChatLog { grid-row:3; }
+#sceneChat.scene-compose-top .scene-chat-empty { margin:10px 2px auto; padding:0; }
+#sceneChat.scene-compose-top .scene-chat-emblem { display:none; }
+#sceneChat.scene-compose-top .scene-chat-empty h3 { font-size:19px; }
+#sceneChat.scene-compose-top .scene-chat-empty p { margin-bottom:6px; }
+#sceneChat.scene-compose-top .scene-chat-sug { min-height:44px; }

@@ -96,7 +96,7 @@
     });
     node.append(head,detail,name,row); parent.appendChild(node);
   }
-  var send=$("sceneChatGo"), viewportFrame=0, vv=window.visualViewport;
+  var send=$("sceneChatGo"), viewportFrame=0, restoreDock=0, vv=window.visualViewport;
   function syncViewport(){
     viewportFrame=0;
     var h=vv && vv.height, w=vv && vv.width, compact=window.matchMedia("(max-width: 520px)").matches;
@@ -143,10 +143,33 @@
     vv.addEventListener("scroll",scheduleViewport,{passive:true});
   }
   window.addEventListener("resize",scheduleViewport,{passive:true});
-  q.addEventListener("focus",scheduleViewport,{passive:true});
-  q.addEventListener("blur",scheduleViewport,{passive:true});
+  q.addEventListener("focus",function(){
+    clearTimeout(restoreDock);
+    // Some native IMEs overlay the app without changing either viewport. Keep the
+    // editing controls near the top on phones independently of resize events.
+    var cap=window.Capacitor;
+    var android=cap && typeof cap.getPlatform==="function" && cap.getPlatform()==="android";
+    if(android || window.matchMedia("(max-width: 520px), (pointer: coarse)").matches) dialog.classList.add("scene-compose-top");
+    scheduleViewport();
+  },{passive:true});
+  q.addEventListener("blur",function(){
+    // Keep the dock in its old position until a touch click on Send has fired.
+    clearTimeout(restoreDock);
+    restoreDock=setTimeout(function(){
+      if(document.activeElement!==q) dialog.classList.remove("scene-compose-top");
+      scheduleViewport();
+    },280);
+    scheduleViewport();
+  },{passive:true});
+  q.addEventListener("keydown",function(e){
+    if(e.key!=="Enter" || e.shiftKey || e.isComposing || e.keyCode===229) return;
+    e.preventDefault();
+    if(!e.repeat && !send.disabled) $("sceneChatForm").requestSubmit();
+  });
   dialog.addEventListener("close",function(){
     if(viewportFrame) cancelAnimationFrame(viewportFrame);
+    clearTimeout(restoreDock);
+    dialog.classList.remove("scene-compose-top");
     syncViewport();
   });
   ai.addEventListener("change",syncMode);
@@ -168,7 +191,7 @@
       input=input.replace(skip[0],"").trim();
     }
     if(input) turns.push(input);
-    busy=true; syncInput();
+    busy=true; syncInput(); if(dialog.classList.contains("scene-compose-top")) q.blur();
     var useAi=ai.checked && FT.orKey && !!FT.orKey();
     var known=0, unknown=false, apiCalls=0;
     function record(r){
