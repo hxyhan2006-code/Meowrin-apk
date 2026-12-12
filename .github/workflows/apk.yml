@@ -33,17 +33,30 @@ jobs:
         env:
           MODE: ${{ github.event.inputs.mode }}
           RUN_NUMBER: ${{ github.run_number }}
+          QA_BUILD: ${{ github.ref_name == 'qa/v937-vaultet-keyboard' }}
         run: |
           mkdir -p wrap/www
           rsync -a --exclude '.git' --exclude '.github' --exclude 'wrap' --exclude 'tests' --exclude 'tools' --exclude '*.md' --exclude '*.mjs' --exclude '*.test.mjs' ./ wrap/www/
           cd wrap
+          if [ "$QA_BUILD" = "true" ]; then
+            # The test app installs beside the original and never loads its OTA updates.
+            sed -i 's/function usable(){ return location.hostname/function usable(){ return false \&\& location.hostname/' www/ota.js
+            grep -q 'function usable(){ return false' www/ota.js
+            mkdir www/tools
+            cp ../tools/make-manifest.mjs www/tools/
+            node www/tools/make-manifest.mjs
+            rm www/tools/make-manifest.mjs
+            rmdir www/tools
+          fi
           npm init -y >/dev/null
           npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7 @capacitor/share@7 @capacitor/app@7 @capacitor-community/keep-awake@7 @capacitor-community/media@8.0.1
           python3 - <<'PY1'
           import json, os
           cfg = {"appId": "com.han.meowrin", "appName": "Meowrin App", "webDir": "www", "backgroundColor": "#0b0e0d",
                  "android": {"adjustMarginsForEdgeToEdge": "force"}, "plugins": {"Media": {"androidGalleryMode": True}}}
-          if os.environ.get("MODE", "bundled") == "live":
+          if os.environ.get("QA_BUILD") == "true":
+              cfg["appName"] = "Meowrin Keyboard QA"
+          elif os.environ.get("MODE", "bundled") == "live":
               cfg["server"] = {"url": "https://hxyhan2006-code.github.io/Meowrin-apk/", "cleartext": False}
           json.dump(cfg, open("capacitor.config.json", "w"), indent=2)
           PY1
@@ -55,7 +68,11 @@ jobs:
           s = open(p, encoding="utf-8").read()
           blk = 'android {\n    signingConfigs {\n        debug {\n            storeFile file("debug.keystore")\n            storePassword "android"\n            keyAlias "androiddebugkey"\n            keyPassword "android"\n        }\n    }\n'
           assert "\nandroid {\n" in s, "ไม่เจอบล็อก android { ใน build.gradle"
+          import os
           s = s.replace("\nandroid {\n", "\n" + blk, 1)
+          if os.environ.get("QA_BUILD") == "true":
+              assert 'applicationId "com.han.meowrin"' in s
+              s = s.replace('applicationId "com.han.meowrin"', 'applicationId "com.han.meowrin.qa"', 1)
           open(p, "w", encoding="utf-8").write(s)
           PY3
           sed -i "s/versionCode 1/versionCode ${RUN_NUMBER}/" android/app/build.gradle  # APK ใหม่ = Capacitor ทิ้งชุดไฟล์ OTA ที่จำไว้ กลับไปใช้ไฟล์ที่ห่อมา (ทางรีเซ็ตถ้า OTA พัง)
@@ -129,6 +146,10 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           APK=wrap/android/app/build/outputs/apk/debug/app-debug.apk
           "$BT/apksigner" verify --print-certs "$APK" | grep -i "SHA-256\|DN:\|Verifies"
+          if [ "${{ github.ref_name }}" = "qa/v937-vaultet-keyboard" ]; then
+            "$BT/aapt" dump badging "$APK" > /tmp/meowrin-badging.txt
+            grep -q "package: name='com.han.meowrin.qa'" /tmp/meowrin-badging.txt
+          fi
           "$BT/aapt" dump badging "$APK" | grep -i "^package:\|sdkVersion\|targetSdk"
           echo "run_number=${{ github.run_number }}"
           WANT=$(keytool -list -v -keystore tools/debug.keystore -storepass android 2>/dev/null | grep "SHA256:" | sed 's/.*SHA256: //' | tr -d ':' | tr 'A-F' 'a-f')
