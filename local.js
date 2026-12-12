@@ -37,6 +37,27 @@
     if(!c) return null; var u = map[key(c.name, c.size)]; if(u) return u;
     var al = c.aliases || []; for(var i = 0; i < al.length; i++){ u = map[key(al[i].name, al[i].size)]; if(u) return u; } return null;
   }
+  var indexedAlbums = null, albumByKey = new Map();
+  function albumLabelOf(c){
+    if(!native() || !st.at) return c.album || "ไม่ระบุ";
+    if(indexedAlbums !== all){
+      indexedAlbums = all; albumByKey = new Map();
+      all.forEach(function(f){
+        if(!f.album) return;
+        var k = key(f.name, f.size), hit = albumByKey.get(k);
+        if(!hit) albumByKey.set(k, hit = { phone:[], copies:[] });
+        var names = f.dir.indexOf(LIBROOT + "/") === 0 ? hit.copies : hit.phone;
+        if(names.indexOf(f.album) < 0) names.push(f.album);
+      });
+    }
+    var phone = new Set(), copies = new Set();
+    [c].concat(c.aliases || []).forEach(function(f){
+      var hit = albumByKey.get(key(f.name, f.size)); if(!hit) return;
+      hit.phone.forEach(function(n){ phone.add(n); });
+      hit.copies.forEach(function(n){ copies.add(n); });
+    });
+    return Array.from(phone.size ? phone : copies).join(" / ") || "ไม่พบในผลสแกน";
+  }
   function uriOf(c){ return addrOf(c); } /* ที่อยู่ไฟล์ (file://) ให้สตูดิโอเก็บลงโปรเจกต์ */
   function urlOf(c){ var u = addrOf(c); return u ? fileUrl(u) : null; } /* ที่อยู่ที่ <video> เล่นได้ หรือ null */
   var scanPromise = null;
@@ -95,7 +116,7 @@
     try{ await scan(function(i, n){ render("กำลังสแกนอัลบั้ม " + i + "/" + n + "..."); }); busy = false; render(); ping(); }
     catch(e){ busy = false; ping(); render("สแกนไม่ได้: " + (e && (e.message || e.errorMessage) || e) + " · ถ้าเคยกดไม่อนุญาต ให้เปิดสิทธิ์ที่ ตั้งค่ามือถือ > แอป > Meowrin > สิทธิ์ แล้วลองใหม่", true); }
   }
-  window.MWLocal = { LIBROOT:LIBROOT, plug:plug, native:native, scan:scan, list:function(){ return all; }, scanning:function(){ return busy; }, urlOf:urlOf, uriOf:uriOf, seekable:seekable, release:release, fileUrl:fileUrl, count:function(){ return st.files; }, libInfo:function(){ return { files:st.lib || 0, bad:st.libBad || [] }; } };
+  window.MWLocal = { LIBROOT:LIBROOT, plug:plug, native:native, scan:scan, list:function(){ return all; }, scanning:function(){ return busy; }, urlOf:urlOf, uriOf:uriOf, albumLabelOf:albumLabelOf, seekable:seekable, release:release, fileUrl:fileUrl, count:function(){ return st.files; }, libInfo:function(){ return { files:st.lib || 0, bad:st.libBad || [] }; } };
   if($("locScan")){
     $("locScan").addEventListener("click", run);
     $("locFold").addEventListener("toggle", function(){ if(this.open) render(); }); /* ดัชนีโหลดทีหลัง ตัวเลขจับคู่อัปเดตตอนเปิดแผง */

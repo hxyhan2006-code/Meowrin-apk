@@ -389,12 +389,18 @@
     var r = speechLines(c, sc); if(!r.lines.length && !r.look) return "";
     return '<div class="sps" data-k="' + k + '">' + (r.look ? '<p class="lk">' + esc(r.look) + "</p>" : "") + r.lines.slice(0, 4).map(function(l){ return '<p><button type="button" class="spwho' + (l.sure ? "" : " un") + (l.who ? "" : " empty") + '" data-cid="' + esc(c.id) + '" data-seg="' + l.i + '" data-s="' + l.s + '">' + (l.who ? esc(l.who) + (l.sure ? "" : "?") : "+") + "</button> " + esc(l.t) + "</p>"; }).join("") + (r.lines.length > 4 ? '<p class="hint">+อีก ' + (r.lines.length - 4) + " บรรทัด (เปิดดูฉาก)</p>" : "") + "</div>";
   }
+  function albumLabel(c){ return window.MWLocal && MWLocal.albumLabelOf ? MWLocal.albumLabelOf(c) : c.album || "ไม่ระบุ"; }
+  document.addEventListener("ft:files", function(){
+    var labels = document.querySelectorAll("[data-current-album]"); if(!labels.length) return;
+    var clips = new Map(U.lib().map(function(c){ return [String(c.id), c]; }));
+    labels.forEach(function(el){ var c = clips.get(el.dataset.currentAlbum); if(c) el.textContent = albumLabel(c); });
+  }); /* อัปเดตป้ายหลังสแกน โดยไม่รีเซ็ตผลค้นหรือคำตอบ AI */
   function card(c, sc, exact, why){
     var a = sc && sc.ai || {}, who = (sc ? sceneChars(sc) : []).map(enName).join(", "); /* ชื่ออังกฤษ canon เหมือนตัวกรอง */
     var kc = shown.push({ c:c, cover:true }) - 1, k = sc ? shown.push({ c:c, sc:sc }) - 1 : kc; /* แตะปก = ดูปกใหญ่ · แตะรูปฉาก = ดูรูปฉากใหญ่ */
     return '<div class="card"><div class="shots"><div class="cover" data-k="' + kc + '"><img src="' + (c.cover || "") + '" alt="ปกคลิป"><em>' + capDur(c.duration) + "</em></div>"
       + (sc ? '<img class="scene" src="' + (sc.img || sc.thumb) + '" alt="ฉาก" data-k="' + k + '" decoding="async">' : "") + '</div><div class="t">'
-      + "<b>" + esc(c.album) + "</b>" + (sc ? ' · <span class="when">ฉาก ' + tm(sc.s) + "–" + tm(sc.e) + "</span>" : " · " + c.scenes.length + " ฉาก")
+      + '<b data-current-album="' + esc(c.id) + '">' + esc(albumLabel(c)) + "</b>" + (sc ? ' · <span class="when">ฉาก ' + tm(sc.s) + "–" + tm(sc.e) + "</span>" : " · " + c.scenes.length + " ฉาก")
       + "<p>" + (exact ? '<span class="tag ok">' + MWIcon("star") + 'ตรงเป๊ะ</span> ' : "") + (why ? '<span class="tag run">AI: ' + esc(why) + "</span> " : "") + esc(sc ? (a.summary_th || "(AI ไม่ได้อธิบายฉากนี้)") : (c.summary_th || "")) + "</p>"
       + (who ? "<p>" + MWIcon("user") + esc(who) + "</p>" : "")
       + (sc ? spBlock(c, sc, k) : "")
@@ -407,9 +413,9 @@
     var w = e.target.closest(".spwho[data-cid]"); if(w){ /* v8.62 แตะชื่อคนพูดบนการ์ด = แก้ชื่อ แล้ววาดกล่องบทพูดของการ์ดนั้นใหม่ (ไม่ค้นใหม่ ผลถาม AI ไม่หาย) */
       var box = w.closest(".sps"), hh = shown[+box.dataset.k], cc = hh && hh.c; if(cc) editWho(cc, +w.dataset.seg, function(){ box.outerHTML = spBlock(cc, hh.sc, box.dataset.k); }, parseFloat(w.dataset.s)); return; }
     var el = e.target.closest("[data-k]"), h = el && shown[+el.dataset.k], c = h && h.c, sc = h && h.sc;
-    if(h && h.cover){ openBig(c, null, c.cover, c.album + " · ปกคลิป (เฟรมแรก) · " + capDur(c.duration)); return; }
+    if(h && h.cover){ openBig(c, null, c.cover, albumLabel(c) + " · ปกคลิป (เฟรมแรก) · " + capDur(c.duration)); return; }
     if(!sc) return;
-    openBig(c, sc, sc.img || sc.thumb, c.album + " · " + capDur(c.duration) + " · ฉาก " + tm(sc.s) + "–" + tm(sc.e) + (sc.ai && sc.ai.summary_th ? " · " + sc.ai.summary_th : "") + bigSpeech(c, sc));
+    openBig(c, sc, sc.img || sc.thumb, albumLabel(c) + " · " + capDur(c.duration) + " · ฉาก " + tm(sc.s) + "–" + tm(sc.e) + (sc.ai && sc.ai.summary_th ? " · " + sc.ai.summary_th : "") + bigSpeech(c, sc));
   });
   function bigSpeech(c, sc){ var r = speechLines(c, sc); return (r.look ? "\n" + r.look : "") + r.lines.map(function(l){ return "\n" + (l.who ? l.who + ": " : "") + l.t; }).join(""); }
   /* ---------- ดูฉากนี้ (เล่นจากไฟล์จริงในเครื่อง ไม่อัปโหลด) ---------- */
@@ -474,7 +480,7 @@
     document.dispatchEvent(new CustomEvent("ft:files", { detail:files.length })); /* แท็บผู้กำกับอัปเดตสถานะไฟล์ที่พร้อมใช้ */
     if(!$("big").hidden && bigCur){
       renderPlayBtn();
-      if(fileOf(bigCur.c)) playScene(); else $("playMsg").textContent = "ไม่เจอไฟล์ " + bigCur.c.name + " ในที่เลือก (ชื่อและขนาดไฟล์ต้องตรงกับตอนทำดัชนี) ลองเลือกไฟล์จากอัลบั้ม “" + bigCur.c.album + "”";
+      if(fileOf(bigCur.c)) playScene(); else $("playMsg").textContent = "ไม่เจอไฟล์ " + bigCur.c.name + " ในที่เลือก (ชื่อและขนาดไฟล์ต้องตรงกับตอนทำดัชนี) ลองเลือกไฟล์จากตำแหน่งปัจจุบันในเครื่อง";
     }
   }
   $("playBtn").addEventListener("click", playScene);
