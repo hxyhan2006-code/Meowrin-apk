@@ -179,11 +179,14 @@
       if(st === 429) throw new Error("ส่งถี่เกิน/โควตาเต็ม ลองใหม่อีกสักพัก");
       throw new Error("OpenRouter error " + st + (m ? ": " + m.slice(0, 160) : ""));
     }
-    var t = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
-    if(typeof t !== "string" || !t.trim()) throw new Error("AI ไม่ตอบ");
-    var u = j.usage || {};
-    MWBudget.add(typeof u.cost === "number" ? u.cost : 0);
-    return { text:t, cost: typeof u.cost === "number" ? u.cost : 0, tin:u.prompt_tokens || 0, tout:u.completion_tokens || 0 };
+    var t = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content, u = j.usage || {};
+    var costKnown = typeof u.cost === "number" && Number.isFinite(u.cost) && u.cost >= 0, cost = costKnown ? u.cost : 0;
+    if(typeof t !== "string" || !t.trim()){
+      if(body.usage && body.usage.include && costKnown) MWBudget.add(cost);
+      var missing = new Error("AI ไม่ตอบ"); missing.costKnown = costKnown; if(costKnown) missing.cost = cost; throw missing;
+    }
+    MWBudget.add(cost);
+    return { text:t, cost:cost, costKnown:costKnown, tin:u.prompt_tokens || 0, tout:u.completion_tokens || 0 };
   }
   function parseJSON(t){
     var s = t.replace(/```(?:json)?/gi, ""), a = s.indexOf("{"), b = s.lastIndexOf("}");
@@ -354,7 +357,7 @@
     var body = { model:cfg.model, usage:{ include:true }, messages:[{ role:"user", content:prompt }] };
     if(/^google\//.test(cfg.model)) body.reasoning = { effort:effort || "low" };
     var r = await post(body), j;
-    try{ j = parseJSON(r.text); }catch(err){ err.cost = r.cost; throw err; }
+    try{ j = parseJSON(r.text); }catch(err){ err.cost = r.cost; err.costKnown = r.costKnown; throw err; }
     r.json = j; return r;
   }
   /* ---------- ฟังเสียงคลิป (footage-speech.js) · ส่งเสียงโมโน 16 kHz (wav base64 ≤ ~3 นาที) ให้โมเดลที่รับเสียงได้ (Gemini) ถอดบทพูดพร้อมเวลา ---------- */

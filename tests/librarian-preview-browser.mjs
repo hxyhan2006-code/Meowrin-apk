@@ -11,7 +11,7 @@ const server=createServer((req,res)=>{const u=decodeURIComponent(req.url.split('
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {});
 try {
-  const page=await browser.newPage({viewport:{width:390,height:820}}), errors=[];
+  const page=await browser.newPage({viewport:{width:Number(process.env.VIEWPORT_WIDTH || 390),height:820}}), errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:')?route.continue():route.abort());
   await page.goto('http://127.0.0.1:'+server.address().port+'/footage.html');
@@ -39,6 +39,7 @@ try {
     FT.orKey=()=>''; // no model tokens or real user files
   });
   assert.deepEqual(await page.evaluate(()=>FT.ui.terms('ลูฟี่ลืมมาร์โก้').map(x=>x[0])),['luffy','marco','ลืม']);
+  assert.deepEqual(await page.evaluate(()=>FT.ui.nameHints('ลูฟี่จำมัลโก้ไม่ได้')),['luffy','marco']);
   await page.locator('#q').fill('ลูฟี่กำลังคิด');
   await page.waitForFunction(()=>document.querySelector('#results .card')?.innerText.includes('กำลังคิด'));
   const exact=await page.locator('#results .card').allInnerTexts();
@@ -52,9 +53,10 @@ try {
   assert.match(await cards.first().innerText(),/think\.mp4/);
   assert.equal((await cards.allInnerTexts()).some(x=>x.includes('kid.mp4')),false);
   await newChat.click();
-  await input.fill('ลูฟี่ลืมมาร์โก้'); await submit.click();
+  await input.fill('ลูฟี่จำมัลโก้ไม่ได้'); await submit.click();
   await page.waitForFunction(()=>!document.querySelector('#sceneChatGo').disabled);
-  assert.match((await cards.allInnerTexts())[0] || '',/zou-773\.mp4/,'Episode 773 should rank first even when the synopsis says นึกออก rather than ลืม');
+  assert.match((await cards.allInnerTexts())[0] || '',/zou-773\.mp4/,'Episode 773 should rank first using Han’s spelling and a synopsis that says นึกออก');
+  assert.match(await page.locator('.turn-cost').last().innerText(),/รอบนี้ \$0 · ค้นในเครื่อง/);
   assert.equal((await cards.allInnerTexts()).some(x=>/repair\.mp4|wano-marco\.mp4|luffy-eyes\.mp4/.test(x)),false);
   await cards.first().getByRole('button',{name:'ไม่ใช่ฉากนี้'}).click();
   await input.fill('พูดประมาณว่า คนหัวสับปะรด มาช่วยเรา'); await submit.click(); await cards.first().waitFor();
@@ -73,8 +75,8 @@ try {
   assert.equal((await cards.first().innerText()).includes('บทถอดเสียง'),false);
   await page.evaluate(()=>{
     FT.orKey=()=> 'mock';
-    FT.askExpand=async q=>{window.previewQuery=q;return {chars:['Luffy'],keys:['คุยกัน'],dialogue:[],cost:0}};
-    FT.askPick=async (q, rows)=>{window.previewCandidates=rows;return {picks:[{n:999,why:'invented filename'},{n:2}],cost:0}};
+    FT.askExpand=async q=>{window.previewQuery=q;return {chars:['Luffy'],keys:['คุยกัน'],dialogue:[],cost:.00042,costKnown:true}};
+    FT.askPick=async (q, rows)=>{window.previewCandidates=rows;return {picks:[{n:999,why:'invented filename'},{n:2}],cost:.00068,costKnown:true}};
   });
   await page.locator('#sceneChatClose').click();
   await page.locator('#sceneChatOpen').click();
@@ -87,11 +89,18 @@ try {
   assert.match(await cards.first().innerText(),/\.mp4/);
   assert.ok(!(await cards.first().innerText()).includes('invented filename'));
   assert.equal(await cards.count(),1);
+  assert.match(await page.locator('.turn-cost').last().innerText(),/รอบนี้ \$0\.0011 · OpenRouter/);
+  assert.match(await page.locator('#sceneChatTotal').innerText(),/รวมแชท \$0\.0011/);
+  assert.equal(await page.evaluate(()=>document.getElementById('sceneChat').scrollWidth <= document.getElementById('sceneChat').clientWidth),true);
+  if(process.env.SCREENSHOT_PATH) await page.screenshot({path:process.env.SCREENSHOT_PATH});
+  await page.evaluate(()=>{FT.askExpand=async q=>{window.previewQuery=q;return {chars:['Luffy'],keys:[],dialogue:[],cost:0,costKnown:false}};});
   await input.fill('ไม่ใช่อันแรก มีคนคุยกันบนเรือ'); await submit.click();
   await page.waitForFunction(()=>window.previewQuery.includes('มีคนคุยกันบนเรือ'));
   assert.match(await page.evaluate(()=>window.previewQuery),/ลูฟี่/);
   await submit.waitFor({state:'visible'});
   await page.waitForFunction(()=>!document.querySelector('#sceneChatGo').disabled);
+  assert.match(await page.locator('.turn-cost').last().innerText(),/ยอดไม่ครบ|ไม่ทราบค่า API/);
+  assert.match(await page.locator('#sceneChatTotal').innerText(),/รวมที่ทราบ/);
   assert.deepEqual(errors,[]);
   console.log('PASS: Thai name vs word, action vs Kid, two-turn dialogue, exclusion, grounded evidence and opening scene.');
 } finally {await browser.close();server.close();}

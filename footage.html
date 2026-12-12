@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0b0e0d" />
 <title>ฟุตเทจ · Meowrin factory</title>
-<link rel="icon" type="image/png" href="icon-192.png?v=9.32">
-<link rel="apple-touch-icon" href="icon-192.png?v=9.32">
-<link rel="stylesheet" href="fonts.css?v=9.32"> <!-- ฟอนต์เก็บในแอพ (ไม่ดึงจาก Google: เน็ตช้า/ออฟไลน์แล้วหน้าค้าง) -->
-<link rel="stylesheet" href="footage.css?v=9.32">
+<link rel="icon" type="image/png" href="icon-192.png?v=9.33">
+<link rel="apple-touch-icon" href="icon-192.png?v=9.33">
+<link rel="stylesheet" href="fonts.css?v=9.33"> <!-- ฟอนต์เก็บในแอพ (ไม่ดึงจาก Google: เน็ตช้า/ออฟไลน์แล้วหน้าค้าง) -->
+<link rel="stylesheet" href="footage.css?v=9.33">
 </head>
 <body>
 <header>
@@ -278,9 +278,13 @@
   <header><div><h2 id="sceneChatTitle">ผู้ดูแลคลิป</h2><small>เล่าเท่าที่จำได้ เดี๋ยวช่วยไล่หาในคลัง</small></div><button id="sceneChatClose" class="btn ghost" type="button">ปิด</button></header>
   <div id="sceneChatLog" aria-live="polite"><p>จำได้ว่าเขาพูดอะไร หรือเกิดอะไรขึ้นในฉากนั้น?</p></div>
   <form id="sceneChatForm"><textarea id="sceneChatQ" rows="2" maxlength="700" aria-label="เบาะแสสำหรับค้นคลิป" placeholder="เช่น ลูฟี่เหมือนจะจำมาร์โก้ไม่ได้"></textarea><button id="sceneChatGo" type="submit" class="btn">ส่ง</button></form>
-  <div><label id="sceneChatAiChoice" hidden><input type="checkbox" id="sceneChatAi"> ใช้ AI ช่วยค้น</label><small id="sceneChatAiNote" hidden>เมื่อเปิด จะส่งเบาะแสและข้อความฉากที่เกี่ยวไป OpenRouter ตามโควตาคีย์ที่ตั้งไว้</small></div>
-  <footer><small>เลือก «ไม่ใช่ฉากนี้» แล้วบอกเบาะแสเพิ่มได้</small><button id="sceneChatNew" class="btn ghost" type="button">เริ่มใหม่</button></footer>
+  <footer class="scene-chat-tools">
+    <label id="sceneChatAiChoice" hidden title="เปิดแล้วจะส่งเบาะแสและข้อมูลฉากที่เกี่ยวไป OpenRouter"><input type="checkbox" id="sceneChatAi"> ใช้ AI</label>
+    <span id="sceneChatTotal" aria-live="polite">รวม $0</span>
+    <button id="sceneChatNew" class="btn ghost small" type="button">เริ่มใหม่</button>
+  </footer>
+  <small id="sceneChatAiNote" hidden>เมื่อเปิด AI จะส่งเบาะแสและข้อความฉากที่เกี่ยวไป OpenRouter</small>
 </dialog>
-<script src="store.js?v=9.32" data-boot="icons.js?v=9.32 dialog.js?v=9.32 native.js?v=9.32 history.js?v=9.32 history-sheet.js?v=9.32 budget.js?v=9.32 footage-core.js?v=9.32 footage-pick.js?v=9.32 footage.js?v=9.32 local.js?v=9.32 library.js?v=9.32 footage-classification.js?v=9.32 footage-find.js?v=9.32 footage-ask.js?v=9.32 footage-librarian.js?v=9.32 footage-album.js?v=9.32 footage-organize.js?v=9.32 footage-embed.js?v=9.32 footage-dup.js?v=9.32 footage-trash.js?v=9.32 footage-speech.js?v=9.32 footage-basket.js?v=9.32 footage-audit.js?v=9.32 mp4fix.js?v=9.32 footage-stitch.js?v=9.32 voicestore.js?v=9.32 studio-model.js?v=9.32 footage-plan.js?v=9.32 backup.js?v=9.32"></script>
+<script src="store.js?v=9.33" data-boot="icons.js?v=9.33 dialog.js?v=9.33 native.js?v=9.33 history.js?v=9.33 history-sheet.js?v=9.33 budget.js?v=9.33 footage-core.js?v=9.33 footage-pick.js?v=9.33 footage.js?v=9.33 local.js?v=9.33 library.js?v=9.33 footage-classification.js?v=9.33 footage-find.js?v=9.33 footage-ask.js?v=9.33 footage-librarian.js?v=9.33 footage-album.js?v=9.33 footage-organize.js?v=9.33 footage-embed.js?v=9.33 footage-dup.js?v=9.33 footage-trash.js?v=9.33 footage-speech.js?v=9.33 footage-basket.js?v=9.33 footage-audit.js?v=9.33 mp4fix.js?v=9.33 footage-stitch.js?v=9.33 voicestore.js?v=9.33 studio-model.js?v=9.33 footage-plan.js?v=9.33 backup.js?v=9.33"></script>
 </body>
 </html>

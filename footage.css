@@ -346,3 +346,24 @@ body.hasbsk main{padding-bottom:84px}
 .scene-chat-entry:has(button:not([hidden])) { margin:8px 0 0; }
 #sceneChatAiChoice:not([hidden]) { display:flex; align-items:center; gap:7px; }
 #sceneChatAiNote:not([hidden]) { display:block; margin:4px 0 0; line-height:1.35; }
+
+/* Scene librarian: keep the conversation primary, with one compact cost row. */
+#sceneChat { padding:14px; background:#121a17; border-color:#3b4a42; }
+#sceneChat[open] { grid-template-rows:auto minmax(0,1fr) auto auto auto; }
+#sceneChat header { background:none; padding:0 0 10px; border-bottom:1px solid #33443b; }
+#sceneChatLog .turn { padding:2px 0 9px; }
+#sceneChatLog .turn > .human { max-width:90%; width:fit-content; margin:9px 0 8px auto; }
+#sceneChatLog .turn-note { padding:0 4px; margin:7px 0; background:none; color:#b8c6be; font-size:.86rem; }
+#sceneChat .evidence { background:#19251f; border-color:#374c40; padding:11px; }
+#sceneChat .evidence strong { display:block; color:#86e6b0; margin-bottom:5px; }
+#sceneChat .evidence .evidence-text { line-height:1.5; }
+#sceneChat .evidence-name { margin-top:5px; display:block; font-size:.78rem; }
+#sceneChat .turn-cost { display:block; margin:6px 4px; color:#b8c6be; font-variant-numeric:tabular-nums; }
+#sceneChat .scene-chat-tools { flex-wrap:wrap; padding-top:6px; border-top:1px solid #33443b; font-size:.86rem; }
+#sceneChatTotal { margin-inline-start:auto; color:#a7d2ba; font-variant-numeric:tabular-nums; }
+#sceneChat #sceneChatAiNote:not([hidden]) { margin:0; font-size:.73rem; }
+#sceneChat #sceneChatAiNote[hidden] { display:none; }
+@media(max-width:480px) {
+  #sceneChat { width:100%; max-width:none; height:calc(100dvh - 12px); padding:14px; margin:auto 0 0; border-radius:20px 20px 0 0; }
+  #sceneChatQ { font-size:16px; }
+}

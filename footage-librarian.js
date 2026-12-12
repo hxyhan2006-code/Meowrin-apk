@@ -6,8 +6,8 @@
   var $ = function(id){ return document.getElementById(id); }, dialog = $("sceneChat"), log = $("sceneChatLog"), q = $("sceneChatQ");
   if(!dialog || !dialog.showModal) return;
   var openBtn = $("sceneChatOpen"), ai = $("sceneChatAi"); if(!openBtn || !ai) return;
-  var turns = [], previous = [], excluded = new Set(), epoch = 0, busy = false;
-  var aliases = { marco:["marco","มาร์โก้","มาร์โก","มาโก้","มาโก"], luffy:["luffy","ลูฟี่","ลูฟฟี่"] };
+  var turns = [], previous = [], excluded = new Set(), epoch = 0, busy = false, total = 0, totalUnknown = false;
+  var namesOf = U.nameAliases || function(k){ return [k]; };
   var recall = /ลืม|จำ.{0,8}ไม่ได้|นึกไม่ออก|forget|forgot|remember/i;
   var recallOutcome = /นึก(?:ขึ้นได้|ออก)|จำได้แล้ว|เตือนความจำ|recollect|recogniz(?:e|ed|es)|jog.{0,20}memor/i;
   var thought = /กำลังคิด|ครุ่นคิด|นิ่งคิด|คิดอยู่|ใช้ความคิด|thinking|ponder|คิดว่า|นึกถึง/i;
@@ -32,8 +32,10 @@
     var quotes=(exp.dialogue || []).concat(Array.from(raw.matchAll(/[“"]([^”"\n]{5,160})[”"]/g),function(m){ return m[1]; }));
     var plain=raw.match(/(?:พูดประมาณว่า|พูดว่า|จำบทได้ว่า|ประโยคประมาณว่า)\s*([^\n]{5,160})/);
     if(plain) quotes.push(plain[1]);
-    var who=(exp.chars || []).map(U.charKey), rawN=norm(raw);
-    Object.keys(aliases).forEach(function(k){ if(aliases[k].some(function(n){ return rawN.indexOf(norm(n))>=0; }) && who.indexOf(k)<0) who.push(k); });
+    var last=raw.split("\n").filter(Boolean).slice(-1)[0] || "";
+    if(!quotes.length && norm(last).length>=9 && last.length<=130) quotes.push(last); // a bare fragment can be a remembered line
+    var recognized=U.nameHints ? U.nameHints(raw) : [];
+    var who=Array.from(new Set((exp.chars || []).map(U.charKey).concat(recognized))).slice(0,10);
     return {quotes:quotes.slice(0,5), who:who, rawGroups:U.terms(raw), supplemental:U.terms((exp.keys || []).join(" ")), wantsRecall:recall.test(raw), wantsThought:thought.test(raw)};
   }
   function evidence(c,sc, h){
@@ -51,7 +53,7 @@
       });
     });
     var cs=U.chars(sc), who=h.who, text=ss+" "+spoken, nv=norm(text);
-    var hits=who.filter(function(k){ return cs.indexOf(k)>=0 || (aliases[k] || [k]).some(function(n){ return norm(n).length>=3 && nv.indexOf(norm(n))>=0; }); }).length;
+    var hits=who.filter(function(k){ return cs.indexOf(k)>=0 || namesOf(k).some(function(n){ return norm(n).length>=3 && nv.indexOf(norm(n))>=0; }); }).length;
     var hay=U.hay(c,sc), words=h.rawGroups.filter(function(g){ return U.matchIdx(g,hay)>=0; }).length;
     var extra=h.supplemental.filter(function(g){ return U.matchIdx(g,hay)>=0; }).length;
     var wantsRecall=h.wantsRecall, wantsThought=h.wantsThought;
@@ -66,20 +68,31 @@
     if(who.length && !hits && qbest<.57) score*=.52; // a guessed character is not a hard exclusion.
     return score>=5 ? {c:c,sc:sc,score:score,key:sceneKey(c,sc),line:qbest>=.57 ? line : null,summary:ss} : null;
   }
-  function renderLine(text, cls){
+  function renderLine(text, cls, parent){
     var el=document.createElement("p"); if(cls) el.className=cls;
-    el.textContent=text; log.appendChild(el); log.scrollTop=log.scrollHeight; return el;
+    el.textContent=text; (parent || log).appendChild(el); log.scrollTop=log.scrollHeight; return el;
   }
-  function evidenceCard(x){
-    var node=document.createElement("article"), data=document.createElement("strong"), detail=document.createElement("div"), row=document.createElement("div");
-    node.className="evidence"; row.className="row";
+  function usd(x){ return x>0 && x<0.00000001 ? "<$0.00000001" : "$"+x.toFixed(8).replace(/0+$/,"").replace(/\.$/,""); }
+  function updateTotal(){
+    $("sceneChatTotal").textContent=(totalUnknown ? "รวมที่ทราบ " : "รวมแชท ")+usd(total);
+  }
+  function evidenceCard(x, parent){
+    var node=document.createElement("article"), data=document.createElement("strong"), detail=document.createElement("div"), name=document.createElement("small"), row=document.createElement("div");
+    node.className="evidence"; detail.className="evidence-text"; name.className="evidence-name"; row.className="row";
     var album=window.MWLocal && MWLocal.albumLabelOf ? MWLocal.albumLabelOf(x.c) : x.c.album;
     data.textContent=(album || "ไม่ระบุอัลบั้ม")+" · "+U.tm(x.sc.s)+"–"+U.tm(x.sc.e);
-    detail.textContent=(x.line ? "บทถอดเสียง "+U.tm(x.line.s)+" · "+x.line.t : "คำบรรยายในดัชนี: "+(x.summary || "ไม่มีคำบรรยาย"))+" · "+x.c.name;
+    detail.textContent=x.line ? "บทถอดเสียง "+U.tm(x.line.s)+" · "+x.line.t : (x.summary || "ไม่มีบทถอดเสียงที่ตรง");
+    name.textContent=x.c.name;
     function button(name, action){ var b=document.createElement("button"); b.type="button"; b.className="btn ghost small"; b.textContent=name; b.addEventListener("click",action); row.appendChild(b); }
     button("เปิดฉาก",function(){ dialog.close(); U.openFoundScene(x.c,x.sc); });
-    button("ไม่ใช่ฉากนี้",function(){ excluded.add(x.key); node.remove(); renderLine("ตัดฉากนี้ออกแล้ว เพิ่มเบาะแสได้เลย"); q.focus(); });
-    node.append(data,detail,row); log.appendChild(node);
+    button("ไม่ใช่ฉากนี้",function(){
+      excluded.add(x.key); node.remove();
+      var note=parent.querySelector(".turn-note");
+      if(!note) note=renderLine("","turn-note",parent);
+      note.textContent="ตัดฉากที่ไม่ใช่ออกแล้ว · เพิ่มเบาะแสเพื่อหาต่อได้";
+      q.focus();
+    });
+    node.append(data,detail,name,row); parent.appendChild(node);
   }
   openBtn.hidden=false;
   openBtn.addEventListener("click",function(){
@@ -90,10 +103,10 @@
     q.focus();
   });
   $("sceneChatClose").onclick=function(){ dialog.close(); };
-  $("sceneChatNew").onclick=function(){ epoch++; turns=[]; previous=[]; excluded.clear(); log.replaceChildren(); q.value=""; renderLine("เริ่มใหม่แล้ว เล่าเบาะแสฉากที่หาได้เลย"); q.focus(); };
+  $("sceneChatNew").onclick=function(){ epoch++; turns=[]; previous=[]; excluded.clear(); total=0; totalUnknown=false; updateTotal(); log.replaceChildren(); q.value=""; renderLine("เริ่มใหม่แล้ว เล่าเบาะแสฉากที่หาได้เลย"); q.focus(); };
   $("sceneChatForm").addEventListener("submit",async function(e){
     e.preventDefault(); var input=q.value.trim(); if(!input || busy) return;
-    q.value=""; var token=epoch; renderLine(input,"human");
+    q.value=""; var token=epoch, group=document.createElement("section"); group.className="turn"; log.appendChild(group); renderLine(input,"human",group);
     var skip=input.match(/ไม่ใช่(?:ฉาก|อัน|คลิป|ตัว)?(?:ที่)?\s*(แรก|[123๑๒๓])/);
     if(skip){
       var at=skip[1]==="แรก" ? 0 : (/^[๑๒๓]$/.test(skip[1]) ? skip[1].charCodeAt(0)-0x0e51 : Number(skip[1])-1);
@@ -103,15 +116,22 @@
     if(input) turns.push(input);
     busy=true; $("sceneChatGo").disabled=true;
     var useAi=ai.checked && FT.orKey && !!FT.orKey();
-    var pending=renderLine("กำลังไล่หาในคลัง…");
+    var known=0, unknown=false, apiCalls=0;
+    function record(r){
+      apiCalls++;
+      if(!r || r.costKnown===false || !Number.isFinite(r.cost) || r.cost<0){ unknown=true; return; }
+      known+=r.cost;
+      if(epoch===token){ total+=r.cost; updateTotal(); }
+      if(U.addCost && r.cost) U.addCost(r.cost);
+    }
+    var pending=renderLine("กำลังไล่หาในคลัง…","turn-note",group);
     try{
       var raw=turns.slice(-4).join("\n"), exp={chars:[],keys:[],dialogue:[]};
       if(useAi && FT.askExpand){
         try{
           var parsed=await FT.askExpand("Earlier user clues may be corrected by the latest.\n"+raw);
-          if(U.addCost && parsed.cost) U.addCost(parsed.cost);
-          exp=parsed;
-        }catch(err){ /* Local evidence is still searchable if interpretation is unavailable. */ }
+          record(parsed); exp=parsed;
+        }catch(err){ record(err); /* local fallback */ }
       }
       if(epoch!==token) return;
       var scope=U.albumAskScope && U.albumAskScope(), found=[], clues=hints(raw,exp);
@@ -123,26 +143,36 @@
         });
       });
       found.sort(function(a,b){ return b.score-a.score; });
-      var candidates=found.slice(0,15), picks=candidates.slice(0,3);
+      var usedClips=new Set();
+      var candidates=found.filter(function(x){ if(usedClips.has(x.c.id)) return false; usedClips.add(x.c.id); return true; }).slice(0,12), picks=candidates.slice(0,3);
       if(candidates.length>1 && useAi && FT.askPick){
         try{
           var choice=await FT.askPick("Use the latest clue if it corrects an earlier clue. "+raw,candidates.map(function(x,n){
             return {n:n+1,clip:x.c.name,at:U.tm(x.sc.s),who:U.chars(x.sc).map(U.enName).join(", "),
               sum:(x.summary || "ไม่มีคำบรรยาย")+(x.line ? " · พูดว่า: "+x.line.t : "")};
           }));
-          if(U.addCost && choice.cost) U.addCost(choice.cost);
+          record(choice);
           var ids=new Set(), ranked=(choice.picks || []).filter(function(p){ return Number.isInteger(p.n) && candidates[p.n-1] && !ids.has(p.n) && ids.add(p.n); }).map(function(p){ return candidates[p.n-1]; });
           if(ranked.length) picks=ranked.slice(0,3);
-        }catch(err){ /* Keep local candidates if AI reranking is unavailable. */ }
+          else if(choice.none) picks=picks.filter(function(x){ return x.line && x.score>=34; });
+        }catch(err){ record(err); /* Keep local candidates if AI reranking is unavailable. */ }
       }
       if(epoch!==token) return;
       pending.remove(); previous=picks;
-      if(!picks.length) renderLine("ยังยืนยันฉากนี้จากดัชนีไม่ได้ จำบทพูดเพิ่มได้สักช่วง หรือจำว่าเกิดอะไรขึ้นก่อนหน้าฉากนั้นไหม?");
+      if(!picks.length) renderLine("ยังไม่เจอฉากที่ยืนยันได้ ลองเติมคำพูดสั้น ๆ หรือบอกว่าเกิดอะไรขึ้นก่อนฉากนี้","turn-note",group);
       else {
-        renderLine("มี "+picks.length+" ฉากที่ควรลองเปิดดู เรียงจากหลักฐานที่ตรงที่สุด");
-        picks.forEach(evidenceCard); log.scrollTop=log.scrollHeight;
+        renderLine(picks[0].line ? "เจอบทพูดที่ใกล้เคียง ลองเปิดฟังตรงเวลาที่ระบุ" : "มี "+picks.length+" ฉากที่น่าลองเปิดดู จากคำบรรยายที่ตรงกัน","turn-note",group);
+        picks.forEach(function(x){ evidenceCard(x,group); });
       }
-    }catch(err){ if(epoch===token) renderLine("ค้นไม่สำเร็จ ลองส่งเบาะแสนี้อีกครั้ง"); }
-    finally{ pending.remove(); busy=false; $("sceneChatGo").disabled=false; }
+    }catch(err){ if(epoch===token) renderLine("ค้นไม่สำเร็จ ลองส่งเบาะแสนี้อีกครั้ง","turn-note",group); }
+    finally{
+      pending.remove(); busy=false; $("sceneChatGo").disabled=false;
+      if(epoch===token){
+        totalUnknown=totalUnknown || unknown; updateTotal();
+        var label=document.createElement("small"); label.className="turn-cost";
+        label.textContent=apiCalls ? (unknown ? (known ? "รอบนี้ยืนยันได้ "+usd(known)+" · ยอดไม่ครบ" : "รอบนี้ไม่ทราบค่า API") : "รอบนี้ "+usd(known)+" · OpenRouter") : "รอบนี้ $0 · ค้นในเครื่อง";
+        group.appendChild(label); log.scrollTop=log.scrollHeight;
+      }else if(apiCalls){ /* Cleared chat: billing was already counted globally, not in the new chat. */ }
+    }
   });
 })();
