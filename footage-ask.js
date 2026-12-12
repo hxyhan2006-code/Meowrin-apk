@@ -10,11 +10,12 @@
   var MAXC = 60, PER_CLIP = 5, busy = false, shown = false; /* shown = #results กำลังโชว์คำตอบของ ถาม AI (ห้ามค้นทับอัตโนมัติ) */
   U.askActive = function(){ return shown; }; U.askReset = function(){ shown = false; }; /* ค้นหาแบบปกติ (ชิป/พิมพ์) เริ่มเมื่อไหร่ = ออกจากโหมดคำตอบ */
 
-  async function candidates(q, exp){ /* คืนฉากผู้สมัคร [{ c, sc, score }] จากดัชนีในเครื่อง: ค้นด้วยคำ + (ถ้าทำดัชนีความหมายไว้) ฉากที่ความหมายใกล้คำถาม รวมกันแบบจัดอันดับ (RRF) · semErr/semCost/semN ติดที่ผลลัพธ์ */
+  async function candidates(q, exp, scope){ /* คืนฉากผู้สมัคร [{ c, sc, score }] จากดัชนีในเครื่อง: ค้นด้วยคำ + (ถ้าทำดัชนีความหมายไว้) ฉากที่ความหมายใกล้คำถาม รวมกันแบบจัดอันดับ (RRF) · semErr/semCost/semN ติดที่ผลลัพธ์ */
     var ts = U.terms(q), ek = exp.keys.length ? U.terms(exp.keys.join(" ")) : [], want = [], out = [];
     exp.chars.forEach(function(n){ var k = U.charKey(n); if(k && want.indexOf(k) < 0) want.push(k); });
     var N = 0, df = new Map(), rows = []; /* v8.82 คำที่เจอในเกือบทุกฉาก (เช่น เรื่อง/ถาม) ให้คะแนนน้อย คำหายาก (เช่น เสบียง) ให้มาก · เดิมทุกคำคะแนนเท่ากัน ฉากที่มีคำเฉพาะหลุดอันดับ */
     U.lib().forEach(function(c){ if(c.status !== "done" || c.hide) return; c.scenes.forEach(function(sc){
+      if(scope && !scope(c, sc)) return;
       var h = U.hay(c, sc), m = []; N++;
       ts.concat(ek).forEach(function(v, vi){ var k = U.matchIdx(v, h); if(k >= 0){ m.push({ v:v, k:k, w:vi < ts.length ? 2 : 1 }); df.set(v, (df.get(v) || 0) + 1); } });
       rows.push({ c:c, sc:sc, m:m });
@@ -31,6 +32,7 @@
     if(FT.sem){ /* v8.63 ฉากที่ความหมายใกล้คำถาม (ไม่ต้องมีคำตรงกัน) */
       try{ if(!(await FT.sem.ready())) throw 0; /* ยังไม่มีดัชนีความหมาย = ข้ามเงียบๆ · ฐานเปิดไม่ได้ = ใช้ค้นด้วยคำ */
         var hits = await FT.sem.query(q + " " + exp.keys.join(" ") + (exp.chars.length ? " ตัวละคร: " + exp.chars.join(", ") : ""), 30); semCost = hits.cost || 0;
+        if(scope) hits = hits.filter(function(x){ return scope(x.c, x.sc); });
         var best = hits.length ? hits[0].sim : 0; hits = hits.filter(function(x){ return x.sim > 0 && x.sim >= best * 0.6; }); /* ไกลจากฉากที่ใกล้สุดมาก = ไม่ใช่ผู้สมัคร (ไม่ส่งฉากไม่เกี่ยวให้ AI) */
         hits = hits.filter(function(x){ if(!want.length) return true; var cs = U.chars(x.sc); return want.some(function(k){ return cs.indexOf(k) >= 0; }); }); semN = hits.length; /* ถามถึงตัวละคร = ฉากต้องมีตัวละครนั้น เหมือนฝั่งค้นด้วยคำ */
         var fused = new Map(), RK = 60; out.forEach(function(x, i){ fused.set(x.sc, { c:x.c, sc:x.sc, score:1 / (RK + i) }); });
@@ -61,12 +63,13 @@
     if(!q){ say("พิมพ์คำถามในช่องค้นหาก่อน เช่น \"มีฉากที่ซันจิร้องไห้ไหม\" หรือ \"ฉากลูฟี่ชนะเอสอยู่คลิปไหน\""); return; }
     if(!U.lib().some(function(c){ return c.status === "done"; })){ say("ยังไม่มีคลิปที่ทำดัชนีแล้ว · ไปที่ตั้งค่า > ทำดัชนี หรือกด \"ให้ AI ทำที่เหลือ\" ในอัลบั้มก่อน"); return; }
     if(!FT.orKey()){ say("ยังไม่มี OpenRouter key ในแอพนี้ (ตั้งค่า → OpenRouter API key)"); return; }
+    var scope = U.albumAskScope && U.albumAskScope();
     busy = true; $("askBtn").disabled = true; var cost = 0; if(U.cancelSearch) U.cancelSearch(); /* ยกเลิกค้นหาที่ตั้งเวลาไว้ตอนพิมพ์ ไม่ให้มาทับคำตอบ */
     document.dispatchEvent(new CustomEvent("ft:search", { detail:{ active:true } })); /* ซ่อนตารางอัลบั้ม โชว์ผล */
     try{
       say("AI กำลังแปลคำถาม...");
       var exp = await FT.askExpand(q); cost += exp.cost;
-      var cs = await candidates(q, exp); cost += cs.semCost || 0;
+      var cs = await candidates(q, exp, scope); cost += cs.semCost || 0;
       var ws = U.terms(q + " " + exp.keys.join(" ")).map(function(v){ return v.map(function(w){ return String(w).toLowerCase(); }); }).reduce(function(a, v){ return a.concat(v); }, []).filter(function(w){ return w.length >= 2; });
       if(!cs.length){ say("ไม่เจอฉากที่ตรงในคลังเลย (ค้นแล้วทั้งคำที่พิมพ์และคำใกล้เคียง) · อาจยังไม่ได้ทำดัชนีคลิปที่มีฉากนี้ หรือไม่มีฟุตนี้ในมือถือ"); $("results").innerHTML = ""; return; }
       say("เจอผู้สมัคร " + cs.length + " ฉาก AI กำลังคัดให้...");

@@ -217,8 +217,11 @@
     if(out.indexOf("ship") >= 0 && (out.indexOf("merry") >= 0 || out.indexOf("sunny") >= 0)) out.splice(out.indexOf("ship"), 1); /* เรือที่รู้ชื่อแล้วไม่ซ้ำใน "เรืออื่น ๆ" */
     if(!out.length) out.push("other"); catCache.set(a, out); return out;
   }
-  var arcSel = [], catSel = [], catNoChar = false; /* arcSel = ภาคที่เลือกกรอง (หลายภาค = ภาคไหนก็ได้) · catSel = หมวดฉาก (หลายหมวด = หมวดไหนก็ได้) */
-  function passSc(sc, c){ /* ฉากนี้ผ่านตัวกรองชิปที่เลือกไหม · ภาคใช้ภาคของทั้งคลิป (ที่ผู้ใช้ตั้งเองชนะ) */
+  var arcSel = [], albumSel = [], catSel = [], catNoChar = false; /* arcSel = ภาคที่เลือกกรอง (หลายภาค = ภาคไหนก็ได้) · catSel = หมวดฉาก (หลายหมวด = หมวดไหนก็ได้) */
+  function albumsOf(c){ return window.MWLocal && MWLocal.albumNamesOf ? MWLocal.albumNamesOf(c) : []; }
+  function passAlbum(c){ return !albumSel.length || albumsOf(c).some(function(n){ return albumSel.indexOf(n) >= 0; }); }
+  function passSc(sc, c, skipAlbum){ /* ฉากนี้ผ่านตัวกรองชิปที่เลือกไหม · ภาคใช้ภาคของทั้งคลิป (ที่ผู้ใช้ตั้งเองชนะ) */
+    if(!skipAlbum && !passAlbum(c)) return false;
     if(arcSel.length){ var r = arcOf(c); if(arcSel.indexOf(r.sure ? r.arc : UNSURE) < 0) return false; }
     if(catSel.length){ var cc = catsOf(sc); if(!catSel.some(function(k){ return cc.indexOf(k) >= 0; })) return false; }
     var cs = sceneChars(sc); if(catNoChar && cs.length) return false;
@@ -226,7 +229,7 @@
     if(only && sel.length && sel.indexOf("?") < 0 && cs.length !== sel.length) return false;
     return !sizeSel || (cs.length && sizeOf(cs.length) === sizeSel);
   }
-  function filtering(){ return sel.length > 0 || !!sizeSel || arcSel.length > 0 || catSel.length > 0 || catNoChar; }
+  function filtering(){ return sel.length > 0 || !!sizeSel || arcSel.length > 0 || albumSel.length > 0 || catSel.length > 0 || catNoChar; }
   var dat = null; /* ข้อมูลล่าสุดของตัวกรอง (renderChips คำนวณใหม่ทุกครั้งที่ค้นหา · ชีตอ่านจากนี่) */
   function enName(k){ return /^[\x20-\x7e]+$/.test(k) ? k.replace(/(^| )\w/g, function(m){ return m.toUpperCase(); }) : (labelOf[k] || k); } /* ชื่อ canon อังกฤษ */
   var SIZES = [["", "ทุกจำนวนคน"], ["1", "เดี่ยว"], ["2", "คู่"], ["3", "กลุ่ม 3-4"], ["5", "หมู่ 5+"]];
@@ -239,10 +242,11 @@
     dat = { ks:ks, cnt:cnt, none:none, sz:sz, ac:ac };
     var btn = function(w, icon, lab, on){ return '<button class="chip fbtn' + (on ? " on" : "") + '" data-open="' + w + '">' + MWIcon(icon) + "<span>" + esc(lab) + "</span></button>"; };
     $("chips").innerHTML = btn("c", "user", !sel.length ? "ตัวละคร" : sel.map(function(k){ return k === "?" ? "ไม่ระบุตัวละคร" : enName(k); }).join(", "), sel.length)
+      + (albumSel.length || (window.MWLocal && MWLocal.native() && MWLocal.list().length) ? btn("a", "folder", !albumSel.length ? "อัลบั้ม" : albumSel.length === 1 ? albumSel[0] : "อัลบั้ม " + albumSel.length, albumSel.length) : "")
       + btn("r", "folder", !arcSel.length ? "ภาค" : arcSel.join(", "), arcSel.length)
       + btn("z", "sliders", sizeSel ? SIZES.find(function(x){ return x[0] === sizeSel; })[1] : "จำนวนคน", sizeSel)
       + btn("t", "cloud", catSel.length ? catSel.map(function(k){ return catNames[k]; }).join(", ") : catNoChar ? "ฉากไม่มีตัวละคร" : "ฉาก", catSel.length || catNoChar)
-      + (sel.length || sizeSel || arcSel.length || catSel.length || catNoChar ? '<button class="chip" data-clr="1">ล้างทั้งหมด</button>' : "");
+      + (filtering() ? '<button class="chip" data-clr="1">ล้างทั้งหมด</button>' : "");
     $("onlyRow").hidden = !sel.length || sel.indexOf("?") >= 0; $("onlySel").checked = only;
   }
   function matchCount(){ /* จำนวนฉากที่ผ่านตัวกรองอัลบั้ม/ตัวละคร/จำนวนคนตอนนี้ (ยังไม่นับคำค้นในช่องค้นหา) */
@@ -251,6 +255,7 @@
   function ctxCounts(skipArc, skipCat){ /* นับฉากตามที่เลือกอยู่ตอนนี้ (ชีตตัวละครนับในภาคที่เลือก · ชีตภาคนับเฉพาะตัวละครที่เลือก · ชีตหมวดฉากไม่นับหมวดที่เลือกเอง) → { chars:{key:n}, arcs:{arc:n}, cats:{cat:n}, all:n } */
     var chars = {}, arcs = {}, cats = {}, all = 0;
     U.lib().forEach(function(c){ if(c.status !== "done" || c.hide) return; var ar = arcOf(c), ak = ar.sure ? ar.arc : UNSURE;
+      if(!passAlbum(c)) return;
       if(!skipArc && arcSel.length && arcSel.indexOf(ak) < 0) return;
       c.scenes.forEach(function(sc){ var cs = sceneChars(sc), cc = catsOf(sc);
         if(sel.length && !sel.every(function(k){ return k === "?" ? !cs.length : cs.indexOf(k) >= 0; })) return;
@@ -273,6 +278,32 @@
         if(k === "?") sel = i >= 0 ? [] : ["?"]; else { sel = sel.filter(function(x){ return x !== "?"; }); if(i >= 0) sel.splice(i, 1); else sel.push(k); }
         chipMax = 40; search(); },
       onClear:function(){ sel = []; chipMax = 40; search(); } });
+  }
+  function pickAlbums(){
+    var counts = new Map(), eligible = 0;
+    U.lib().forEach(function(c){
+      if(c.status !== "done" || c.hide) return;
+      var names = albumsOf(c); if(!names.length) return;
+      var n = c.scenes.filter(function(sc){ return passSc(sc, c, true); }).length;
+      eligible += n;
+      if(n) names.forEach(function(name){ counts.set(name, (counts.get(name) || 0) + n); });
+    });
+    FT.pick.open({ title:"เลือกอัลบั้มในมือถือ", placeholder:"พิมพ์ชื่ออัลบั้ม", icon:"folder", multi:true, count:function(){ return albumSel.length ? matchCount() : eligible; },
+      items:function(q){
+        var names = new Set(Array.from(counts.keys()).concat(albumSel));
+        return Array.from(names).filter(function(name){ return name.toLowerCase().indexOf(q) >= 0; }).map(function(name){
+          var n = counts.get(name) || 0; return { k:name, name:name, sub:n + " ฉาก", on:albumSel.indexOf(name) >= 0, n:n };
+        }).sort(function(a, b){ return b.n - a.n || a.name.localeCompare(b.name, "th"); });
+      },
+      onPick:function(name){ var i = albumSel.indexOf(name); if(i >= 0) albumSel.splice(i, 1); else albumSel.push(name); chipMax = 40; search(); },
+      onClear:function(){ albumSel = []; chipMax = 40; search(); } });
+  }
+  function albumAskScope(){
+    if(!albumSel.length) return null;
+    var allowed = new Set();
+    function sceneKey(c, sc){ return c.id + "|" + sc.s + "|" + sc.e; }
+    U.lib().forEach(function(c){ if(c.status === "done" && !c.hide && passAlbum(c)) c.scenes.forEach(function(sc){ if(passSc(sc, c, true)) allowed.add(sceneKey(c, sc)); }); });
+    return function(c, sc){ return allowed.has(sceneKey(c, sc)); };
   }
   function pickArcs(){ /* เลือกภาคได้หลายภาค · รวมกับตัวละครได้ (ลูฟี่ + Skypiea) · "ยังไม่แน่ใจ" = คลิปที่ AI ยังบอกภาคไม่ได้ */
     var PK = "mw_arcpick_v1", pv = MWStore.get(PK, null) || {}, byOrder = pv.sort === "order", hide0 = !!pv.hide0; /* จำตัวเลือกเรียง/ซ่อน 0 ไว้ใช้รอบหน้า */
@@ -303,9 +334,9 @@
       onClear:function(){ catSel = []; catNoChar = false; chipMax = 40; search(); } });
   }
   $("chips").addEventListener("click", function(e){
-    if(e.target.closest("[data-clr]")){ arcSel = []; sizeSel = ""; sel = []; catSel = []; catNoChar = false; chipMax = 40; search(); return; }
+    if(e.target.closest("[data-clr]")){ arcSel = []; albumSel = []; sizeSel = ""; sel = []; catSel = []; catNoChar = false; chipMax = 40; search(); return; }
     var b = e.target.closest("[data-open]"); if(!b) return;
-    ({ c:pickChars, r:pickArcs, z:pickSize, t:pickCats })[b.dataset.open]();
+    ({ c:pickChars, a:pickAlbums, r:pickArcs, z:pickSize, t:pickCats })[b.dataset.open]();
   });
   $("onlySel").addEventListener("change", function(){ only = this.checked; chipMax = 40; search(); });
   var sT = 0, shown = [], lastQ = "", showPartial = false, chipMax = 40; /* shown = รายการที่โชว์อยู่ (ให้ปุ่มดูรูปใหญ่อ้างถึง) */
@@ -354,7 +385,7 @@
       full = Array.from(fz.values()).sort(function(a, b){ return b.s - a.s; }).map(function(f){ return f.h; }); part = part.filter(function(h){ return !fz.has(h.sc); });
     }
     if(q !== lastQ){ lastQ = q; showPartial = !full.length; } /* คำค้นใหม่ = ซ่อนที่ตรงบางส่วนไว้ก่อน (ถ้ามีตรงครบ) */
-    var ab = ts.length === 1 && names.length === 1 && U.albumHit ? U.albumHit(names[0][0]) : null; /* ค้นชื่อตัวละครตัวเดียว = มีทางลัดไปอัลบั้มของเขา (ผลค้นเป็นร้อยฉากไม่ช่วยอะไร) */
+    var ab = !albumSel.length && ts.length === 1 && names.length === 1 && U.albumHit ? U.albumHit(names[0][0]) : null; /* ค้นชื่อตัวละครตัวเดียว = มีทางลัดไปอัลบั้มของเขา (ผลค้นเป็นร้อยฉากไม่ช่วยอะไร) */
     var list = full.slice(0, 60), html = (ab ? '<button type="button" class="albanner" data-album="' + esc(ab.name) + '">' + MWIcon("folder") + "อัลบั้ม " + esc(ab.name) + " · " + ab.n + " คลิป<span>เปิด</span></button>" : "") + (full.length ? '<p class="hint">ตรงครบทุกคำ ' + full.length + " ฉาก" + (full.length > 60 ? " (โชว์ 60 อันดับแรก)" : "") + "</p>" : "");
     var out = list.map(function(h){ return card(h.c, h.sc, h.exact); }).join("");
     if(part.length){
@@ -390,7 +421,14 @@
     return '<div class="sps" data-k="' + k + '">' + (r.look ? '<p class="lk">' + esc(r.look) + "</p>" : "") + r.lines.slice(0, 4).map(function(l){ return '<p><button type="button" class="spwho' + (l.sure ? "" : " un") + (l.who ? "" : " empty") + '" data-cid="' + esc(c.id) + '" data-seg="' + l.i + '" data-s="' + l.s + '">' + (l.who ? esc(l.who) + (l.sure ? "" : "?") : "+") + "</button> " + esc(l.t) + "</p>"; }).join("") + (r.lines.length > 4 ? '<p class="hint">+อีก ' + (r.lines.length - 4) + " บรรทัด (เปิดดูฉาก)</p>" : "") + "</div>";
   }
   function albumLabel(c){ return window.MWLocal && MWLocal.albumLabelOf ? MWLocal.albumLabelOf(c) : c.album || "ไม่ระบุ"; }
+  var lastScanned = null;
   document.addEventListener("ft:files", function(){
+    var scanned = window.MWLocal && MWLocal.list();
+    if(scanned !== lastScanned){
+      lastScanned = scanned;
+      if(albumSel.length && !(U.askActive && U.askActive())){ search(true); return; }
+      renderChips();
+    }
     var labels = document.querySelectorAll("[data-current-album]"); if(!labels.length) return;
     var clips = new Map(U.lib().map(function(c){ return [String(c.id), c]; }));
     labels.forEach(function(el){ var c = clips.get(el.dataset.currentAlbum); if(c) el.textContent = albumLabel(c); });
@@ -497,7 +535,7 @@
     if(n){ a.rc = 1; chipCache.delete(sc); } return n;
   }
   Object.assign(U, { cancelSearch:function(){ clearTimeout(sT); clearTimeout(semT); semTok++; }, shownAt:function(k){ return shown[k]; }, syncSpeakers:syncSpeakers, speechOf:speechOf, speechLines:speechLines, editWho:editWho, addChars:addChars, show:function(c, sc){ return shown.push({ c:c, sc:sc }) - 1; }, terms:terms, hay:hay, matchIdx:matchIdx, card:card, chars:sceneChars, enName:enName, ARCS:ARCS, UNSURE:UNSURE, arcOf:arcOf, speechArc:speechArc, arcRank:arcRank, charKey:charKey, fileFor:fileOf, hasSrc:hasSrc, srcUrl:srcUrl, search:search,
-                     openFiles:function(docs){ $(docs ? "pickDocs" : "playFiles").click(); } });
+                     albumAskScope:albumAskScope, openFiles:function(docs){ $(docs ? "pickDocs" : "playFiles").click(); } });
   document.addEventListener("ft:lib", syncAllSpeakers); syncAllSpeakers();
   search();
 })();
