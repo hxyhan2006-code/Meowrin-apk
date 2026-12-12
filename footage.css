@@ -413,3 +413,17 @@ body.hasbsk main{padding-bottom:84px}
 @media(max-width:520px) {
   #sceneChat { width:100%; height:100dvh; margin:0; border:0; border-radius:0; inset:0; }
 }
+
+/* Match Vaultet's visible viewport contract for the keyboard, gated to this dialog. */
+#sceneChat[open][data-visible-viewport] {
+  position:fixed; inset:auto; top:var(--sc-visible-top); left:var(--sc-visible-left);
+  width:var(--sc-visible-width); height:var(--sc-visible-height);
+  max-width:none; max-height:none; margin:0; border:0; border-radius:0;
+}
+#sceneChat.scene-chat-keyboard .scene-chat-dock { padding-bottom:3px; }
+#sceneChat.scene-chat-keyboard #sceneChatLog { padding-block:8px; }
+#sceneChat.scene-chat-keyboard .scene-chat-emblem { display:none; }
+#sceneChat.scene-chat-keyboard .scene-chat-empty { padding-top:4px; padding-bottom:2px; }
+#sceneChat.scene-chat-keyboard .scene-chat-empty h3 { font-size:19px; }
+#sceneChat.scene-chat-keyboard .scene-chat-empty p { margin-bottom:4px; }
+#sceneChat.scene-chat-keyboard .scene-chat-sug { min-height:44px; }

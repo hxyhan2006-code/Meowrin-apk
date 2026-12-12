@@ -96,7 +96,30 @@
     });
     node.append(head,detail,name,row); parent.appendChild(node);
   }
-  var send=$("sceneChatGo");
+  var send=$("sceneChatGo"), viewportFrame=0, vv=window.visualViewport;
+  function syncViewport(){
+    viewportFrame=0;
+    var h=vv && vv.height, w=vv && vv.width, compact=window.matchMedia("(max-width: 520px)").matches;
+    var keyboard=Number.isFinite(h) && window.innerHeight-h>100;
+    var fit=dialog.open && h>0 && w>0 && (compact || keyboard && window.matchMedia("(pointer: coarse)").matches);
+    if(!fit){
+      dialog.removeAttribute("data-visible-viewport");
+      dialog.classList.remove("scene-chat-keyboard");
+      return;
+    }
+    var stick=log.scrollHeight-log.clientHeight-log.scrollTop<36 || document.activeElement===q;
+    // Android may resize only the visual viewport. Match its height and any panning offset, not 100dvh.
+    dialog.style.setProperty("--sc-visible-height",Math.floor(h)+"px");
+    dialog.style.setProperty("--sc-visible-width",Math.min(document.documentElement.clientWidth,Math.floor(w))+"px");
+    dialog.style.setProperty("--sc-visible-top",Math.max(0,Number(vv.offsetTop)||0)+"px");
+    dialog.style.setProperty("--sc-visible-left",Math.max(0,Number(vv.offsetLeft)||0)+"px");
+    dialog.setAttribute("data-visible-viewport","");
+    dialog.classList.toggle("scene-chat-keyboard",keyboard || h<560);
+    if(stick) log.scrollTop=log.scrollHeight;
+  }
+  function scheduleViewport(){
+    if(dialog.open && !viewportFrame) viewportFrame=requestAnimationFrame(syncViewport);
+  }
   function syncInput(){
     send.disabled=busy || !q.value.trim();
     q.style.height="42px"; q.style.height=Math.min(106, Math.max(42,q.scrollHeight))+"px";
@@ -113,7 +136,18 @@
   openBtn.addEventListener("click",function(){
     syncMode();
     if(!dialog.open){ dialog.showModal(); if(!turns.length && !q.value) q.value=$("q").value; }
-    syncInput();
+    syncInput(); scheduleViewport();
+  });
+  if(vv){
+    vv.addEventListener("resize",scheduleViewport,{passive:true});
+    vv.addEventListener("scroll",scheduleViewport,{passive:true});
+  }
+  window.addEventListener("resize",scheduleViewport,{passive:true});
+  q.addEventListener("focus",scheduleViewport,{passive:true});
+  q.addEventListener("blur",scheduleViewport,{passive:true});
+  dialog.addEventListener("close",function(){
+    if(viewportFrame) cancelAnimationFrame(viewportFrame);
+    syncViewport();
   });
   ai.addEventListener("change",syncMode);
   q.addEventListener("input",syncInput);
