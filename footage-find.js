@@ -11,7 +11,7 @@
   var NAMES = [ /* ชื่อไทย/อังกฤษที่สะกดได้หลายแบบ — เจอในคำค้น/ป้ายของ AI จะนับเป็นตัวเดียวกัน (ตัวแรก = key) */
     ["luffy","ลูฟี่","ลูฟี","ลูฟฟี่","ลูฟี้","monkey d"],["zoro","โซโร","โซโล","โซโร่","zorro","roronoa"],["nami","นามิ"],["usopp","อุซป","อุซปป์","อุซบ","อุซป์","อุสป","อุซ๊ป","อุซอป","usop","sogeking","ซุปเปอร์ซอกกิ้ง","ซอกกิ้ง"],["sanji","ซันจิ","ซานจิ","sanchi"],
     ["chopper","ช็อปเปอร์","ชอปเปอร์","ช๊อปเปอร์","ช็อปเปอ","tony tony"],["robin","โรบิน","nico"],["franky","แฟรงกี้","แฟรงค์กี้","แฟรงกี","frankie","แฟรงกี้"],["brook","บรู๊ค","บรูค","บรุ๊ค","บรู๊ก"],["jinbe","จินเบ","จินเบอิ","jinbei","jimbei","จิมเบ"],
-    ["ace","เอส","portgas"],["sabo","ซาโบ้","ซาโบ"],["shanks","แชงคูส","แชงค์","แชงค์ส"],["garp","การ์ป","การ์ฟ"],["buggy","บากี้"],["hancock","ฮันค็อก","แฮนค็อก","ฮันค๊อก"],
+    ["marco","มาร์โก้","มาร์โก","มาโก้","มาโก"],["ace","เอส","portgas"],["sabo","ซาโบ้","ซาโบ"],["shanks","แชงคูส","แชงค์","แชงค์ส"],["garp","การ์ป","การ์ฟ"],["buggy","บากี้"],["hancock","ฮันค็อก","แฮนค็อก","ฮันค๊อก"],
     ["law","ลอว์","ลอ","trafalgar"],["kid","คิด"],["yamato","ยามาโตะ"],["kaido","ไคโด"],["big mom","บิ๊กมัม","บิ๊กมอม"],["blackbeard","หนวดดำ","ทีช","teach","marshall d"],
     ["whitebeard","หนวดขาว","newgate"],["vivi","วีวี่","วิวี่"],["shirahoshi","ชิราโฮชิ"],["mihawk","มิฮอว์ค","มิฮอว์ก","dracule"],["dragon","ดราก้อน"],["koby","โคบี้","โคบี"],["smoker","สโมกเกอร์"],
     ["crocodile","ครอคโคไดล์","ครอกโคไดล์","โครโคไดล์","เซอร์ ครอคโคไดล์"],["arlong","อาร์ลอง"],["enel","เอเนล","เอเนลล์"],["lucci","ลูชชี่","ลุชชี่","ลูชี่","rob lucci"],["doflamingo","โดฟลามิงโก้","โดฟลามิงโก","โดฟี่"],["akainu","อาคาอินุ","อากาอินุ","sakazuki"],["aokiji","อาโอคิจิ","คุซัน","kuzan"],["kizaru","คิซารุ","borsalino"],["rebecca","รีเบคก้า","รีเบกก้า"]
@@ -26,9 +26,9 @@
   SYN.push(["เศร้า","หดหู่","ซึม","เสียใจ","ร้องไห้","sad","sorrow","gloom"],["ยิ้ม","ยิ้มกว้าง","หัวเราะ","grin","smile"],["เตะ","กระทืบ","kick","stomp"],["กระโดด","โดด","พุ่ง","jump","leap","dash"],
     ["บิน","ลอย","fly","float","soar"],["ตาย","เสียชีวิต","จากไป","death","dead","die"],["ช่วย","ช่วยเหลือ","ช่วยชีวิต","help","rescue","save"],["ปกป้อง","คุ้มกัน","ขวาง","protect","guard","shield"],
     ["ระเบิด","ปะทุ","explode","explosion","blast"],["เผชิญหน้า","ประจันหน้า","จ้องหน้า","confront","stare","face-off","glare"],["ว่ายน้ำ","จมน้ำ","swim","drown"],["ดื่ม","เหล้า","เบียร์","drink","sake","beer"],
-    ["สัญญา","สาบาน","ปฏิญาณ","promise","vow","swear"],["ฝัน","ความฝัน","dream"],["ย้อนอดีต","อดีต","ความทรงจำ","flashback","memory","past"],["เขิน","อาย","เขินอาย","blush","shy","embarrass"],
+    ["ลืม","จำไม่ได้","นึกไม่ออก","forget","forgot"],["สัญญา","สาบาน","ปฏิญาณ","promise","vow","swear"],["ฝัน","ความฝัน","dream"],["ย้อนอดีต","อดีต","ความทรงจำ","flashback","memory","past"],["เขิน","อาย","เขินอาย","blush","shy","embarrass"],
     ["ภูมิใจ","เท่ห์","proud","triumph"],["ชนะ","ชัยชนะ","win","victory"],["แพ้","พ่ายแพ้","lose","defeat","beaten"],["จับ","คว้า","รัด","grab","grip","hold"],["ดึง","ลาก","ยืด","pull","drag","stretch"],
-    ["คิด","ครุ่นคิด","นิ่งคิด","think","ponder","thought"],["นั่ง","พักผ่อน","sit","rest","relax"],["เดิน","ก้าวเดิน","walk","stroll"],["จ้อง","มอง","เหลือบมอง","look","gaze","watch"]);
+    ["คิด","think","กำลังคิด","ครุ่นคิด","นิ่งคิด","คิดอยู่","ใช้ความคิด","ponder","thought"],["นั่ง","พักผ่อน","sit","rest","relax"],["เดิน","ก้าวเดิน","walk","stroll"],["จ้อง","มอง","เหลือบมอง","look","gaze","watch"]);
   SYN.push(["พายเรือ","ล่องเรือ","แล่นเรือ","เรือ","พาย","boat","ship","row","sail","raft"],["ทะเล","มหาสมุทร","คลื่น","sea","ocean","wave"],["ป่า","ต้นไม้","forest","jungle"],
     ["เมือง","หมู่บ้าน","ชาวบ้าน","town","village"],["นอน","หลับ","เตียง","sleep","bed"],["พูด","คุย","บอก","talk","speak","say"],["ร้อง","ตะโกน","scream","shout","yell"],["ร้องเพลง","เพลง","sing","song"],
     ["ซ่อน","แอบ","hide","sneak"],["กอด","hug","embrace"],["วิ่ง","หนี","run","flee","chase"]);
@@ -89,6 +89,7 @@
   }
   /* เงื่อนไขหนึ่งตรงกับข้อความระดับไหน: คืน index ในอาเรย์ hay (0 ตัวละคร · 1 แท็ก · 2 สรุป) หรือ -1 · hn = hayN() */
   function matchIdx(v, hn){
+    if(v[0] === "คิด" && v.indexOf("think") >= 0) v = v.slice(1); /* คงชื่อกลุ่มภาษาไทย แต่ไม่ใช้คำเปล่า ๆ ที่ตรงกับชื่อ Kid */
     var k, i;
     for(k = 0; k < hn.length; k++) for(i = 0; i < v.length; i++) if(hn[k].indexOf(nzc(v[i])) >= 0) return k;
     if(v.chunk && v.chunk.length >= 4){ /* ตัวตัดคำอาจตัดผิด (ชู|ส|อง) → ลองทั้งก้อนที่พิมพ์ติดกัน */
@@ -131,6 +132,7 @@
   /* "ลูฟี่ตกใจ" ต้องหมายถึงลูฟี่เป็นคนตกใจ ไม่ใช่แค่มีลูฟี่อยู่ในฉากแล้วคนอื่นตกใจ → ดูว่าชื่อตัวละครตามด้วยคำอารมณ์ติดกันในสรุปของฉาก (ไม่เกิน NEAR ตัวอักษร) */
   var NEAR = 24;
   function near(sum, nameGrp, emoGrp){
+    if(emoGrp[0] === "คิด" && emoGrp.indexOf("think") >= 0) emoGrp = emoGrp.slice(1);
     return nameGrp.some(function(n){
       for(var i = sum.indexOf(n); i >= 0; i = sum.indexOf(n, i + 1)){
         var w = sum.slice(i + n.length, i + n.length + NEAR);
@@ -455,6 +457,9 @@
     if(!sc) return;
     openBig(c, sc, sc.img || sc.thumb, albumLabel(c) + " · " + capDur(c.duration) + " · ฉาก " + tm(sc.s) + "–" + tm(sc.e) + (sc.ai && sc.ai.summary_th ? " · " + sc.ai.summary_th : "") + bigSpeech(c, sc));
   });
+  U.openFoundScene = function(c, sc){
+    openBig(c, sc, sc.img || sc.thumb, albumLabel(c) + " · ฉาก " + tm(sc.s) + "–" + tm(sc.e) + (sc.ai && sc.ai.summary_th ? " · " + sc.ai.summary_th : "") + bigSpeech(c, sc));
+  };
   function bigSpeech(c, sc){ var r = speechLines(c, sc); return (r.look ? "\n" + r.look : "") + r.lines.map(function(l){ return "\n" + (l.who ? l.who + ": " : "") + l.t; }).join(""); }
   /* ---------- ดูฉากนี้ (เล่นจากไฟล์จริงในเครื่อง ไม่อัปโหลด) ---------- */
   var pf = {}, bySize = {}, bigCur = null; /* pf = ไฟล์ที่เปิดไว้ในรอบนี้ (ชื่อ|ขนาด → File) หายเมื่อปิดหน้า · bySize = สำรองจับด้วยขนาดอย่างเดียว (แอพไฟล์กับแกลเลอรีอาจตั้งชื่อไม่ตรงกัน) false = ขนาดชนกัน · bigCur = ฉากที่เปิดอยู่ */

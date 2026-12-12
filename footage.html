@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0b0e0d" />
 <title>ฟุตเทจ · Meowrin factory</title>
-<link rel="icon" type="image/png" href="icon-192.png?v=9.31">
-<link rel="apple-touch-icon" href="icon-192.png?v=9.31">
-<link rel="stylesheet" href="fonts.css?v=9.31"> <!-- ฟอนต์เก็บในแอพ (ไม่ดึงจาก Google: เน็ตช้า/ออฟไลน์แล้วหน้าค้าง) -->
-<link rel="stylesheet" href="footage.css?v=9.31">
+<link rel="icon" type="image/png" href="icon-192.png?v=9.32">
+<link rel="apple-touch-icon" href="icon-192.png?v=9.32">
+<link rel="stylesheet" href="fonts.css?v=9.32"> <!-- ฟอนต์เก็บในแอพ (ไม่ดึงจาก Google: เน็ตช้า/ออฟไลน์แล้วหน้าค้าง) -->
+<link rel="stylesheet" href="footage.css?v=9.32">
 </head>
 <body>
 <header>
@@ -23,6 +23,7 @@
     <div id="orgBox" hidden></div><!-- จัดอัลบั้มใหม่ (หน้าเต็มจอ footage-organize.js) -->
     <div class="panel">
       <div class="sbar"><input id="q" type="search" enterkeyhint="search" placeholder="ค้นหาฉาก หรือพิมพ์คำถาม" autocomplete="off"><button class="btn" id="askBtn" type="button" aria-label="ถาม AI หาว่ามีฟุตนี้ไหม อยู่คลิปไหน นาทีที่เท่าไหร่"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg>ถาม AI</button></div>
+      <div class="scene-chat-entry"><button class="btn ghost small" id="sceneChatOpen" type="button" hidden>แชทหาฉาก (ทดลอง)</button></div>
       <div id="askOut" hidden></div>
       <div class="chips" id="chips"></div>
       <label class="chk" id="onlyRow" hidden><input type="checkbox" id="onlySel"> เฉพาะคนที่เลือกเท่านั้น (ไม่มีตัวละครอื่นในฉาก)</label>
@@ -273,6 +274,13 @@
   <div class="row" style="margin-top:8px"><button class="btn ghost" id="bskCopy" type="button">คัดลอก</button><button class="btn ghost" id="bskClear" type="button">ล้างตะกร้า</button><button class="btn ghost" id="bskDone" type="button">ปิด</button></div>
 </div></div>
 <div class="asheet" id="pkSheet" hidden><div class="abox" role="dialog"><div class="pkhead"><h3 id="pkTitle"></h3><span id="pkInfo"></span></div><input id="pkQ" type="search" autocomplete="off"><div id="pkBar" hidden></div><div id="pkList"></div><div class="row" style="margin-top:8px"><button class="btn ghost" id="pkClear" type="button">ล้างที่เลือก</button><button class="btn" id="pkDone" type="button">เสร็จ</button></div></div></div>
-<script src="store.js?v=9.31" data-boot="icons.js?v=9.31 dialog.js?v=9.31 native.js?v=9.31 history.js?v=9.31 history-sheet.js?v=9.31 budget.js?v=9.31 footage-core.js?v=9.31 footage-pick.js?v=9.31 footage.js?v=9.31 local.js?v=9.31 library.js?v=9.31 footage-classification.js?v=9.31 footage-find.js?v=9.31 footage-ask.js?v=9.31 footage-album.js?v=9.31 footage-organize.js?v=9.31 footage-embed.js?v=9.31 footage-dup.js?v=9.31 footage-trash.js?v=9.31 footage-speech.js?v=9.31 footage-basket.js?v=9.31 footage-audit.js?v=9.31 mp4fix.js?v=9.31 footage-stitch.js?v=9.31 voicestore.js?v=9.31 studio-model.js?v=9.31 footage-plan.js?v=9.31 backup.js?v=9.31"></script>
+<dialog id="sceneChat" aria-labelledby="sceneChatTitle">
+  <header><div><h2 id="sceneChatTitle">ผู้ดูแลคลิป</h2><small>เล่าเท่าที่จำได้ เดี๋ยวช่วยไล่หาในคลัง</small></div><button id="sceneChatClose" class="btn ghost" type="button">ปิด</button></header>
+  <div id="sceneChatLog" aria-live="polite"><p>จำได้ว่าเขาพูดอะไร หรือเกิดอะไรขึ้นในฉากนั้น?</p></div>
+  <form id="sceneChatForm"><textarea id="sceneChatQ" rows="2" maxlength="700" aria-label="เบาะแสสำหรับค้นคลิป" placeholder="เช่น ลูฟี่เหมือนจะจำมาร์โก้ไม่ได้"></textarea><button id="sceneChatGo" type="submit" class="btn">ส่ง</button></form>
+  <div><label id="sceneChatAiChoice" hidden><input type="checkbox" id="sceneChatAi"> ใช้ AI ช่วยค้น</label><small id="sceneChatAiNote" hidden>เมื่อเปิด จะส่งเบาะแสและข้อความฉากที่เกี่ยวไป OpenRouter ตามโควตาคีย์ที่ตั้งไว้</small></div>
+  <footer><small>เลือก «ไม่ใช่ฉากนี้» แล้วบอกเบาะแสเพิ่มได้</small><button id="sceneChatNew" class="btn ghost" type="button">เริ่มใหม่</button></footer>
+</dialog>
+<script src="store.js?v=9.32" data-boot="icons.js?v=9.32 dialog.js?v=9.32 native.js?v=9.32 history.js?v=9.32 history-sheet.js?v=9.32 budget.js?v=9.32 footage-core.js?v=9.32 footage-pick.js?v=9.32 footage.js?v=9.32 local.js?v=9.32 library.js?v=9.32 footage-classification.js?v=9.32 footage-find.js?v=9.32 footage-ask.js?v=9.32 footage-librarian.js?v=9.32 footage-album.js?v=9.32 footage-organize.js?v=9.32 footage-embed.js?v=9.32 footage-dup.js?v=9.32 footage-trash.js?v=9.32 footage-speech.js?v=9.32 footage-basket.js?v=9.32 footage-audit.js?v=9.32 mp4fix.js?v=9.32 footage-stitch.js?v=9.32 voicestore.js?v=9.32 studio-model.js?v=9.32 footage-plan.js?v=9.32 backup.js?v=9.32"></script>
 </body>
 </html>

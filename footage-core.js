@@ -395,11 +395,11 @@
   }
   async function askExpand(question){
     var r = await askText([
-      "You help a Thai One Piece video editor search his own footage library (anime clips, scenes described in Thai/English). Turn his question into search terms.",
-      "Return ONLY JSON: {\"chars\":[\"English character names that must be in the scene, [] if none\"],\"keys\":[\"6-14 short Thai keywords/synonyms: emotion, action, event, place, what is seen (e.g. ร้องไห้, น้ำตา, เศร้า)\"],\"arc\":\"English arc name or empty\"}",
+      "You help a Thai One Piece video editor search his own footage library (anime clips, scenes described in Thai/English). Turn his question into search terms. In a conversation prefer the latest correction. Keep dialogue clues separately from scene keywords. Never invent a quote.",
+      "Return ONLY JSON: {\"chars\":[\"English character names that might be in the scene, [] if none\"],\"keys\":[\"6-14 short Thai keywords/synonyms: emotion, action, event, place, what is seen (e.g. ร้องไห้, น้ำตา, เศร้า)\"],\"arc\":\"English arc name or empty\",\"dialogue\":[\"up to three short phrases the user remembers; include the original wording if available\"]}",
       "Question: " + question ].join("\n"));
     var j = r.json, arr = function(x){ return Array.isArray(x) ? x.map(String).filter(Boolean).slice(0, 16) : []; };
-    r.chars = arr(j.chars); r.keys = arr(j.keys); r.arc = String(j.arc || ""); return r;
+    r.chars = arr(j.chars); r.keys = arr(j.keys); r.arc = String(j.arc || ""); r.dialogue = arr(j.dialogue).slice(0, 3).map(function(s){ return s.slice(0, 160); }); return r;
   }
   /* cands:[{ n, clip, album, at, who, sum }] → { answer, picks:[{ n, why }], none } */
   async function askPick(question, cands){

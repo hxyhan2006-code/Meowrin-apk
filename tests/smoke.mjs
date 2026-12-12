@@ -994,7 +994,7 @@ try {
   const sp = await context.newPage(); const spErr = []; sp.on('pageerror', (e) => spErr.push(e.message));
   await sp.route(/\/t\/(red|blue)\.mp4/, (rt) => rt.fulfill({ status: 200, contentType: 'video/mp4', body: Buffer.from(clipsB64[/red/.test(rt.request().url()) ? 'red' : 'blue'], 'base64') }));
   await sp.goto(base + '/studio.html'); await sp.waitForFunction(() => window.MWStudio, null, { timeout: 20000 });
-  await sp.evaluate(async (b) => { await MWStore.ready; const p = MWStudio.blank('ทดสอบสตูดิโอ'); p.bg = 'black'; p.clips = [{ id: 'a', uri: b + '/t/red.mp4', name: 'red', size: 1, from: 0.2, len: 1, thumb: '', t: '' }, { id: 'b', uri: b + '/t/blue.mp4', name: 'blue', size: 1, from: 0, len: 1, thumb: '', t: '' }]; p.texts = [{ at: 0, len: 1, t: 'แดง' }, { at: 1, len: 1, t: 'น้ำเงิน' }]; MWStudio.save(p); }, base);
+  await sp.evaluate(async (b) => { await MWStore.ready; const p = MWStudio.blank('ทดสอบสตูดิโอ'); p.bg = 'black'; p.clips = [{ id: 'a', uri: b + '/t/red.mp4', name: 'red', size: 1, from: 0.2, len: 1, thumb: '', t: '' }, { id: 'b', uri: b + '/t/blue.mp4', name: 'blue', size: 1, from: 0, len: 1, thumb: '', t: '' }]; p.texts = [{ at: 0, len: 1, t: 'แดง' }, { at: 1, len: 1, t: 'น้ำเงิน' }]; MWStudio.save(p); await MWStore.setDurable('mw_studio_v1', MWStore.get('mw_studio_v1')); }, base);
   await sp.reload(); await sp.waitForFunction(() => window.MWStudioUI, null, { timeout: 20000 });
   const px = (t) => sp.evaluate(async (t) => { const pl = MWStudioUI.player(); pl.seek(t); await new Promise((ok) => setTimeout(ok, 700)); pl.paint(); const c = document.getElementById('stCanvas'), x = c.getContext('2d'); const mid = x.getImageData(c.width / 2, c.height / 2, 1, 1).data, top = x.getImageData(c.width / 2, 10, 1, 1).data; return { mid: mid[0] > 120 && mid[2] < 80 ? 'R' : mid[2] > 120 && mid[0] < 80 ? 'B' : '?', top: top[0] + top[1] + top[2], w: c.width, h: c.height }; }, t);
   const s1 = await px(0.5), s2 = await px(1.5);
@@ -1021,7 +1021,7 @@ try {
   const over = await sp.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, tb: document.querySelector('.tools').getBoundingClientRect().bottom, ih: innerHeight }));
   check('สตูดิโอ: ไม่มี error · หน้าไม่ล้นจอ · แถบเครื่องมืออยู่ในจอ', !spErr.length && over.sw <= over.iw + 1 && over.tb <= over.ih + 1, spErr.join(' | ') + JSON.stringify(over));
   // สตูดิโอรอบ 2: ลากขอบยืด/หด (ขอบซ้ายตัดหัว ขอบขวายืดท้าย ไม่เกินความยาวคลิปต้นทาง) · ทำซ้ำ · ย้ายซ้าย/ขวา · เลิกทำ
-  await sp.evaluate(async () => { await MWStore.ready; const p = MWStudio.blank('รอบสอง'); p.bg = 'black'; const mk = (id, from, len, max) => ({ id, uri: null, name: id, size: 1, from, len, max, thumb: '', t: id }); p.clips = [mk('a', 2, 2, 10), mk('b', 0, 1, 10), mk('c', 0, 1, 0)]; MWStudio.save(p); });
+  await sp.evaluate(async () => { await MWStore.ready; const p = MWStudio.blank('รอบสอง'); p.bg = 'black'; const mk = (id, from, len, max) => ({ id, uri: null, name: id, size: 1, from, len, max, thumb: '', t: id }); p.clips = [mk('a', 2, 2, 10), mk('b', 0, 1, 10), mk('c', 0, 1, 0)]; MWStudio.save(p); await MWStore.setDurable('mw_studio_v1', MWStore.get('mw_studio_v1')); });
   await sp.reload(); await sp.waitForFunction(() => window.MWStudioUI, null, { timeout: 20000 });
   const pure = await sp.evaluate(() => { const c = { from: 2, len: 2, max: 10 }, t = MWStudio.trimTo; return [t(c, 'end', 3), t(c, 'end', 99), t(c, 'end', -5), t(c, 'start', 1), t(c, 'start', -5), t(c, 'start', 9), t({ from: 0, len: 1, max: 0 }, 'end', 50)].map((r) => r.from + '/' + r.len).join(' '); });
   check('สตูดิโอ: คำนวณลากขอบถูก (ยืดท้ายไม่เกินคลิปต้นทาง · ตัดหัวแล้วช่วงท้ายคงเดิม · สั้นสุด 0.1 วิ · ไม่รู้ความยาวต้นทาง = ยืดได้)', pure === '2/5 2/8 2/0.1 3/1 0/4 3.9/0.1 0/51', pure);
@@ -1144,7 +1144,10 @@ try {
     await hp.evaluate(async () => {
       await FT.store.put({ id: 'c-st|10|1', name: 'a.mp4', size: 10, lastModified: 1, album: 'x', duration: 8, w: 1, h: 1, status: 'done', imgV: 2, aiV: 2, cover: '', scenes: [{ s: 0, e: 5, thumb: '', img: '', ai: {} }] });
       const plan = { mode: 'long', voice: null, at: 777, script: 'บทสตูดิโอ', shots: [{ t: 'ช็อตหนึ่ง', want: '', chars: [], keys: [], shot: '', dur: 2, at: 0, why: '', use: true, cands: [{ id: 'c-st|10|1', si: 0 }] }] };
-      MWStore.set('mw_footage_direct_v1', plan); MWHist.add('plan', { key: 777, title: 'บทสตูดิโอ', data: plan });
+      await MWStore.ready;
+      await MWStore.setDurable('mw_footage_direct_v1', plan); MWHist.add('plan', { key: 777, title: 'บทสตูดิโอ', data: plan });
+      // Seed this fixture durably before reloading; the assertions still exercise the real UI and navigation.
+      await MWStore.setDurable('mw_hist_v1', MWStore.get('mw_hist_v1'));
     });
     await hp.reload(); await hp.waitForFunction(() => window.FT && window.MWHistSheet, null, { timeout: 20000 }); await hp.waitForTimeout(400);
     await hp.click('#planHistBtn'); await hp.waitForTimeout(200);

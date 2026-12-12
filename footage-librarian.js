@@ -1,0 +1,148 @@
+/* Experimental footage chat. One conversation, real-index results only. */
+(function(){
+  "use strict";
+  var FT = window.FT, U = FT && FT.ui;
+  if(!U) return;
+  var $ = function(id){ return document.getElementById(id); }, dialog = $("sceneChat"), log = $("sceneChatLog"), q = $("sceneChatQ");
+  if(!dialog || !dialog.showModal) return;
+  var openBtn = $("sceneChatOpen"), ai = $("sceneChatAi"); if(!openBtn || !ai) return;
+  var turns = [], previous = [], excluded = new Set(), epoch = 0, busy = false;
+  var aliases = { marco:["marco","มาร์โก้","มาร์โก","มาโก้","มาโก"], luffy:["luffy","ลูฟี่","ลูฟฟี่"] };
+  var recall = /ลืม|จำ.{0,8}ไม่ได้|นึกไม่ออก|forget|forgot|remember/i;
+  var recallOutcome = /นึก(?:ขึ้นได้|ออก)|จำได้แล้ว|เตือนความจำ|recollect|recogniz(?:e|ed|es)|jog.{0,20}memor/i;
+  var thought = /กำลังคิด|ครุ่นคิด|นิ่งคิด|คิดอยู่|ใช้ความคิด|thinking|ponder|คิดว่า|นึกถึง/i;
+  var eye = /ลืมตา/;
+  function norm(s){ return String(s || "").normalize("NFC").toLowerCase().replace(/[่้๊๋์]/g,"").replace(/[^\p{L}\p{N}\p{M}]/gu,""); }
+  function set2(s){ var a = new Set(); for(var i=0;i+1<s.length;i++) a.add(s.slice(i,i+2)); return a; }
+  function similarity(a,b){ var x=set2(a), y=set2(b), n=0; x.forEach(function(k){ if(y.has(k)) n++; }); return 2*n/(x.size+y.size || 1); }
+  function quoteMatch(needle, text){
+    var a=norm(needle), b=norm(text); if(a.length<5 || !b) return 0;
+    if(b.indexOf(a)>=0) return 1;
+    var best=similarity(a,b);
+    if(b.length>a.length+6){
+      var width=a.length+3;
+      for(var i=0;i<b.length;i+=Math.max(1,Math.floor(a.length/3))){
+        best=Math.max(best,similarity(a,b.slice(i,i+width))); if(best>=.9) break;
+      }
+    }
+    return best;
+  }
+  var sceneKey=function(c,sc){ return c.id + "|" + sc.s + "|" + sc.e; };
+  function hints(raw,exp){
+    var quotes=(exp.dialogue || []).concat(Array.from(raw.matchAll(/[“"]([^”"\n]{5,160})[”"]/g),function(m){ return m[1]; }));
+    var plain=raw.match(/(?:พูดประมาณว่า|พูดว่า|จำบทได้ว่า|ประโยคประมาณว่า)\s*([^\n]{5,160})/);
+    if(plain) quotes.push(plain[1]);
+    var who=(exp.chars || []).map(U.charKey), rawN=norm(raw);
+    Object.keys(aliases).forEach(function(k){ if(aliases[k].some(function(n){ return rawN.indexOf(norm(n))>=0; }) && who.indexOf(k)<0) who.push(k); });
+    return {quotes:quotes.slice(0,5), who:who, rawGroups:U.terms(raw), supplemental:U.terms((exp.keys || []).join(" ")), wantsRecall:recall.test(raw), wantsThought:thought.test(raw)};
+  }
+  function evidence(c,sc, h){
+    var ai=sc.ai || {}, ss=[ai.summary_th,ai.action,ai.event,ai.location].filter(Boolean).join(" · ");
+    var lines=U.speechLines(c,sc).lines, spoken=lines.map(function(l){ return l.t || ""; }).join(" ");
+    var qbest=0, line=null;
+    h.quotes.forEach(function(quote){
+      lines.forEach(function(l,i){
+        var n=quoteMatch(quote,l.t), next=lines[i+1], matched=l;
+        if(next && next.s-l.s<10){
+          var combined=quoteMatch(quote,l.t+" "+next.t);
+          if(combined>n){ n=combined; matched={s:l.s,t:l.t+" / "+next.t}; }
+        }
+        if(n>qbest){ qbest=n; line=matched; }
+      });
+    });
+    var cs=U.chars(sc), who=h.who, text=ss+" "+spoken, nv=norm(text);
+    var hits=who.filter(function(k){ return cs.indexOf(k)>=0 || (aliases[k] || [k]).some(function(n){ return norm(n).length>=3 && nv.indexOf(norm(n))>=0; }); }).length;
+    var hay=U.hay(c,sc), words=h.rawGroups.filter(function(g){ return U.matchIdx(g,hay)>=0; }).length;
+    var extra=h.supplemental.filter(function(g){ return U.matchIdx(g,hay)>=0; }).length;
+    var wantsRecall=h.wantsRecall, wantsThought=h.wantsThought;
+    var rememberText=text.replace(new RegExp(eye.source,"g"),"");
+    var actionRecall=recall.test(rememberText) || recallOutcome.test(rememberText), actionThought=thought.test(text);
+    if(wantsRecall && !actionRecall && qbest<.72) return null;
+    if(wantsThought && !actionThought && qbest<.72) return null; // Captain Kid alone is not the action "think".
+    if(who.length>1 && hits<2 && qbest<.72 && words<2) return null;
+    if(qbest<.57 && !words && !extra && !actionRecall && !actionThought) return null;
+    var score=(qbest>=.57 ? 36*qbest : 0)+ hits*5 + words*2 + Math.min(5,extra)*1.2
+      + (wantsRecall && actionRecall || wantsThought && actionThought ? 8 : 0);
+    if(who.length && !hits && qbest<.57) score*=.52; // a guessed character is not a hard exclusion.
+    return score>=5 ? {c:c,sc:sc,score:score,key:sceneKey(c,sc),line:qbest>=.57 ? line : null,summary:ss} : null;
+  }
+  function renderLine(text, cls){
+    var el=document.createElement("p"); if(cls) el.className=cls;
+    el.textContent=text; log.appendChild(el); log.scrollTop=log.scrollHeight; return el;
+  }
+  function evidenceCard(x){
+    var node=document.createElement("article"), data=document.createElement("strong"), detail=document.createElement("div"), row=document.createElement("div");
+    node.className="evidence"; row.className="row";
+    var album=window.MWLocal && MWLocal.albumLabelOf ? MWLocal.albumLabelOf(x.c) : x.c.album;
+    data.textContent=(album || "ไม่ระบุอัลบั้ม")+" · "+U.tm(x.sc.s)+"–"+U.tm(x.sc.e);
+    detail.textContent=(x.line ? "บทถอดเสียง "+U.tm(x.line.s)+" · "+x.line.t : "คำบรรยายในดัชนี: "+(x.summary || "ไม่มีคำบรรยาย"))+" · "+x.c.name;
+    function button(name, action){ var b=document.createElement("button"); b.type="button"; b.className="btn ghost small"; b.textContent=name; b.addEventListener("click",action); row.appendChild(b); }
+    button("เปิดฉาก",function(){ dialog.close(); U.openFoundScene(x.c,x.sc); });
+    button("ไม่ใช่ฉากนี้",function(){ excluded.add(x.key); node.remove(); renderLine("ตัดฉากนี้ออกแล้ว เพิ่มเบาะแสได้เลย"); q.focus(); });
+    node.append(data,detail,row); log.appendChild(node);
+  }
+  openBtn.hidden=false;
+  openBtn.addEventListener("click",function(){
+    var hasKey=!!(FT.orKey && FT.orKey());
+    $("sceneChatAiChoice").hidden=!hasKey; $("sceneChatAiNote").hidden=!hasKey;
+    if(!hasKey) ai.checked=false;
+    if(!dialog.open){ dialog.showModal(); if(!turns.length && !q.value) q.value=$("q").value; }
+    q.focus();
+  });
+  $("sceneChatClose").onclick=function(){ dialog.close(); };
+  $("sceneChatNew").onclick=function(){ epoch++; turns=[]; previous=[]; excluded.clear(); log.replaceChildren(); q.value=""; renderLine("เริ่มใหม่แล้ว เล่าเบาะแสฉากที่หาได้เลย"); q.focus(); };
+  $("sceneChatForm").addEventListener("submit",async function(e){
+    e.preventDefault(); var input=q.value.trim(); if(!input || busy) return;
+    q.value=""; var token=epoch; renderLine(input,"human");
+    var skip=input.match(/ไม่ใช่(?:ฉาก|อัน|คลิป|ตัว)?(?:ที่)?\s*(แรก|[123๑๒๓])/);
+    if(skip){
+      var at=skip[1]==="แรก" ? 0 : (/^[๑๒๓]$/.test(skip[1]) ? skip[1].charCodeAt(0)-0x0e51 : Number(skip[1])-1);
+      if(previous[at]) excluded.add(previous[at].key);
+      input=input.replace(skip[0],"").trim();
+    }
+    if(input) turns.push(input);
+    busy=true; $("sceneChatGo").disabled=true;
+    var useAi=ai.checked && FT.orKey && !!FT.orKey();
+    var pending=renderLine("กำลังไล่หาในคลัง…");
+    try{
+      var raw=turns.slice(-4).join("\n"), exp={chars:[],keys:[],dialogue:[]};
+      if(useAi && FT.askExpand){
+        try{
+          var parsed=await FT.askExpand("Earlier user clues may be corrected by the latest.\n"+raw);
+          if(U.addCost && parsed.cost) U.addCost(parsed.cost);
+          exp=parsed;
+        }catch(err){ /* Local evidence is still searchable if interpretation is unavailable. */ }
+      }
+      if(epoch!==token) return;
+      var scope=U.albumAskScope && U.albumAskScope(), found=[], clues=hints(raw,exp);
+      U.lib().forEach(function(c){
+        if(c.status!=="done" || c.hide) return;
+        c.scenes.forEach(function(sc){
+          if(excluded.has(sceneKey(c,sc)) || scope && !scope(c,sc)) return;
+          var row=evidence(c,sc,clues); if(row) found.push(row);
+        });
+      });
+      found.sort(function(a,b){ return b.score-a.score; });
+      var candidates=found.slice(0,15), picks=candidates.slice(0,3);
+      if(candidates.length>1 && useAi && FT.askPick){
+        try{
+          var choice=await FT.askPick("Use the latest clue if it corrects an earlier clue. "+raw,candidates.map(function(x,n){
+            return {n:n+1,clip:x.c.name,at:U.tm(x.sc.s),who:U.chars(x.sc).map(U.enName).join(", "),
+              sum:(x.summary || "ไม่มีคำบรรยาย")+(x.line ? " · พูดว่า: "+x.line.t : "")};
+          }));
+          if(U.addCost && choice.cost) U.addCost(choice.cost);
+          var ids=new Set(), ranked=(choice.picks || []).filter(function(p){ return Number.isInteger(p.n) && candidates[p.n-1] && !ids.has(p.n) && ids.add(p.n); }).map(function(p){ return candidates[p.n-1]; });
+          if(ranked.length) picks=ranked.slice(0,3);
+        }catch(err){ /* Keep local candidates if AI reranking is unavailable. */ }
+      }
+      if(epoch!==token) return;
+      pending.remove(); previous=picks;
+      if(!picks.length) renderLine("ยังยืนยันฉากนี้จากดัชนีไม่ได้ จำบทพูดเพิ่มได้สักช่วง หรือจำว่าเกิดอะไรขึ้นก่อนหน้าฉากนั้นไหม?");
+      else {
+        renderLine("มี "+picks.length+" ฉากที่ควรลองเปิดดู เรียงจากหลักฐานที่ตรงที่สุด");
+        picks.forEach(evidenceCard); log.scrollTop=log.scrollHeight;
+      }
+    }catch(err){ if(epoch===token) renderLine("ค้นไม่สำเร็จ ลองส่งเบาะแสนี้อีกครั้ง"); }
+    finally{ pending.remove(); busy=false; $("sceneChatGo").disabled=false; }
+  });
+})();

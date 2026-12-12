@@ -282,6 +282,7 @@
     b.disabled = false; renderHome();
   });
   window.MWBackHook = async function(){ /* native.js เรียกเมื่อกดปุ่มย้อนของมือถือ */
+    var chat = $("sceneChat"); if(chat && chat.open){ chat.close(); return true; }
     var sh = document.querySelector(".asheet:not([hidden])"); if(sh){ sh.click(); return true; } /* ชีตเลือก/แก้ไข: แตะพื้นหลัง = ปิด */
     if(!$("big").hidden){ $("bigX").click(); return true; }
     if(FT.organize && FT.organize.isOpen()){ history.back(); return true; } /* หน้าจัดอัลบั้มใหม่: popstate ใน footage-organize.js ปิดให้ */

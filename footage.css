@@ -328,3 +328,21 @@ body.hasbsk main{padding-bottom:84px}
 .orgsec select,.orgsec input:not([type=checkbox]){display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:10px;border:1px solid var(--line-strong);border-radius:10px;background:var(--field);color:var(--text);font:inherit;margin-bottom:8px}
 .orgsec select{overflow:hidden;text-overflow:ellipsis}.orgsec label{overflow-wrap:anywhere}
 .orgremain{margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:10px}.orgremain .orgrow{border:0;padding:0;overflow:auto}.orgremain .btn{margin-top:8px}.orgthumb{float:left;width:64px;height:64px;object-fit:cover;border-radius:8px;margin:0 8px 8px 0}
+
+/* Preview: two independent entry points, shared footage index. */
+#sceneChat { box-sizing:border-box; width:min(560px,calc(100% - 16px)); height:min(720px,calc(100dvh - 24px)); max-height:none; margin:auto; border:1px solid #39423e; border-radius:20px; padding:14px; color:#eaf3ee; background:#141916; }
+#sceneChat[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto auto auto; gap:10px; }
+#sceneChat::backdrop { background:#000b; }
+#sceneChat header,#sceneChat footer,#sceneChat form { display:flex; width:100%; align-items:center; gap:10px; justify-content:space-between; }
+#sceneChat h2 { margin:0; font-size:20px; }
+#sceneChat small { color:#acb9b1; }
+#sceneChatLog { overflow:auto; overscroll-behavior:contain; min-width:0; }
+#sceneChatLog p { margin:8px 0; background:#222b26; border-radius:12px; padding:10px; line-height:1.5; overflow-wrap:anywhere; }
+#sceneChatLog .human { margin-left:20px; background:#154030; }
+#sceneChatQ { border:1px solid #4b6055; border-radius:12px; background:#202824; color:#fff; font:inherit; resize:vertical; flex:1; min-width:0; padding:9px; }
+#sceneChat .evidence { border:1px solid #415248; padding:9px; margin:5px 0; border-radius:12px; overflow-wrap:anywhere; }
+#sceneChat .evidence .row { flex-wrap:wrap; margin-top:6px; }
+
+.scene-chat-entry:has(button:not([hidden])) { margin:8px 0 0; }
+#sceneChatAiChoice:not([hidden]) { display:flex; align-items:center; gap:7px; }
+#sceneChatAiNote:not([hidden]) { display:block; margin:4px 0 0; line-height:1.35; }
