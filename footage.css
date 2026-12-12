@@ -329,41 +329,87 @@ body.hasbsk main{padding-bottom:84px}
 .orgsec select{overflow:hidden;text-overflow:ellipsis}.orgsec label{overflow-wrap:anywhere}
 .orgremain{margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:10px}.orgremain .orgrow{border:0;padding:0;overflow:auto}.orgremain .btn{margin-top:8px}.orgthumb{float:left;width:64px;height:64px;object-fit:cover;border-radius:8px;margin:0 8px 8px 0}
 
-/* Preview: two independent entry points, shared footage index. */
-#sceneChat { box-sizing:border-box; width:min(560px,calc(100% - 16px)); height:min(720px,calc(100dvh - 24px)); max-height:none; margin:auto; border:1px solid #39423e; border-radius:20px; padding:14px; color:#eaf3ee; background:#141916; }
-#sceneChat[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto auto auto; gap:10px; }
-#sceneChat::backdrop { background:#000b; }
-#sceneChat header,#sceneChat footer,#sceneChat form { display:flex; width:100%; align-items:center; gap:10px; justify-content:space-between; }
-#sceneChat h2 { margin:0; font-size:20px; }
-#sceneChat small { color:#acb9b1; }
-#sceneChatLog { overflow:auto; overscroll-behavior:contain; min-width:0; }
-#sceneChatLog p { margin:8px 0; background:#222b26; border-radius:12px; padding:10px; line-height:1.5; overflow-wrap:anywhere; }
-#sceneChatLog .human { margin-left:20px; background:#154030; }
-#sceneChatQ { border:1px solid #4b6055; border-radius:12px; background:#202824; color:#fff; font:inherit; resize:vertical; flex:1; min-width:0; padding:9px; }
-#sceneChat .evidence { border:1px solid #415248; padding:9px; margin:5px 0; border-radius:12px; overflow-wrap:anywhere; }
-#sceneChat .evidence .row { flex-wrap:wrap; margin-top:6px; }
-
+/* Scene chat: adopts Vaultet’s quiet canvas, bottom-aligned suggestions and floating composer. */
+#sceneChat {
+  --chat-bg:#101215; --chat-surface:#1a1d22; --chat-raised:#20242a; --chat-line:#2b3139;
+  --chat-fg:#eff2f4; --chat-muted:#a5adb5; --chat-accent:#5ce2a0; --chat-ink:#0c2419;
+  box-sizing:border-box; width:min(720px,calc(100% - 24px)); max-width:none; height:min(780px,calc(100dvh - 28px)); max-height:none;
+  margin:auto; padding:0; border:1px solid var(--chat-line); border-radius:24px; color:var(--chat-fg); background:var(--chat-bg);
+  font-family:"IBM Plex Sans Thai",sans-serif; overflow:hidden;
+}
+#sceneChat[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+#sceneChat::backdrop { background:#06080ac9; }
+#sceneChat svg { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+#sceneChat button { font:inherit; cursor:pointer; }
+#sceneChat button:focus-visible, #sceneChat input:focus-visible { outline:2px solid var(--chat-accent); outline-offset:2px; }
+#sceneChat .scene-chat-header {
+  position:static; display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; gap:9px;
+  padding:calc(8px + env(safe-area-inset-top)) 14px 9px; border-bottom:1px solid #ffffff0d; background:var(--chat-bg);
+}
+#sceneChat .scene-chat-icon { display:grid; place-items:center; width:44px; height:44px; padding:0; color:var(--chat-muted); background:none; border:0; border-radius:12px; }
+#sceneChat .scene-chat-icon:active, #sceneChat .scene-chat-icon:hover { background:var(--chat-surface); color:var(--chat-fg); }
+#sceneChat h2 { margin:0; font-size:17px; font-weight:600; line-height:1.3; }
+#sceneChat .scene-chat-title small { display:block; font-size:11px; color:var(--chat-muted); line-height:1.4; }
+#sceneChatLog { overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; min-width:0; padding:16px clamp(16px,4vw,30px) 10px; }
+#sceneChatLog:has(.scene-chat-empty) { display:flex; flex-direction:column; }
+#sceneChat .scene-chat-empty { margin-top:auto; padding:12px 2px 8px; }
+#sceneChat .scene-chat-emblem { background:#5ce2a01a; color:var(--chat-accent); width:48px; height:48px; display:grid; place-items:center; border-radius:15px; margin-bottom:14px; }
+#sceneChat .scene-chat-emblem svg { width:26px; height:26px; }
+#sceneChat .scene-chat-empty h3 { margin:0 0 5px; font-family:inherit; font-size:clamp(24px,6.4vw,32px); line-height:1.3; font-weight:600; }
+#sceneChat .scene-chat-empty p { margin:0 0 13px; color:var(--chat-muted); line-height:1.55; padding:0; background:none; }
+#sceneChat .scene-chat-sug-list { display:grid; gap:0; max-width:470px; }
+#sceneChat .scene-chat-sug {
+  display:flex; align-items:center; gap:12px; min-height:48px; padding:8px 4px; border:0; color:var(--chat-fg);
+  background:transparent; font-size:14px; text-align:left; border-radius:9px; line-height:1.4;
+}
+#sceneChat .scene-chat-sug + .scene-chat-sug { box-shadow:0 -1px 0 #ffffff0c; }
+#sceneChat .scene-chat-sug:hover, #sceneChat .scene-chat-sug:active { background:var(--chat-surface); }
+#sceneChat .scene-chat-sug span { flex:1; }
+#sceneChat .scene-chat-sug svg { width:18px; height:18px; color:var(--chat-muted); }
+#sceneChat .scene-chat-sug .scene-chat-sug-chevron { width:14px; color:#7c8791; }
+#sceneChatLog .turn { padding:0 0 17px; }
+#sceneChatLog .turn > .human {
+  max-width:85%; width:fit-content; margin:0 0 12px auto; padding:9px 14px; border-radius:17px 17px 4px 17px;
+  line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--chat-ink); background:var(--chat-accent);
+}
+#sceneChatLog .turn-note { padding:0; margin:9px 0 7px; background:none; color:var(--chat-fg); font-size:14px; line-height:1.6; overflow-wrap:anywhere; }
+#sceneChatLog .turn-feedback { color:var(--chat-muted); font-size:12px; }
+#sceneChatLog .turn-pending { display:flex; gap:9px; align-items:center; color:var(--chat-muted); }
+#sceneChatLog .turn-pending::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--chat-accent); flex:none; }
+@media (prefers-reduced-motion:no-preference) { #sceneChatLog .turn-pending::before { animation:sceneChatPulse .95s ease-in-out infinite alternate; } }
+@keyframes sceneChatPulse { to { opacity:.35; } }
+#sceneChat .evidence { background:var(--chat-surface); border:1px solid var(--chat-line); padding:10px 11px 4px; border-radius:14px; margin:8px 0; overflow:hidden; }
+#sceneChat .evidence-head { display:flex; align-items:center; gap:8px; min-width:0; margin-bottom:5px; }
+#sceneChat .evidence-head > svg { width:16px; height:16px; color:var(--chat-accent); }
+#sceneChat .evidence-head strong { flex:1; min-width:0; overflow-wrap:anywhere; font-size:13px; font-weight:600; color:var(--chat-fg); }
+#sceneChat .evidence-time { flex:none; color:var(--chat-accent); font-size:12px; font-variant-numeric:tabular-nums; }
+#sceneChat .evidence .evidence-text { font-size:13px; line-height:1.55; color:#ccd3d9; overflow-wrap:anywhere; }
+#sceneChat .evidence-name { display:block; margin:5px 0 1px; color:var(--chat-muted); font-size:11px; overflow-wrap:anywhere; }
+#sceneChat .evidence-actions { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:2px; }
+#sceneChat .evidence-action { background:none; border:0; min-height:40px; display:inline-flex; align-items:center; gap:6px; border-radius:8px; padding:0 5px; font-size:12px; color:var(--chat-muted); }
+#sceneChat .evidence-action:hover { background:var(--chat-raised); color:var(--chat-fg); }
+#sceneChat .evidence-action:first-child { color:var(--chat-accent); }
+#sceneChat .evidence-action svg { width:15px; height:15px; }
+#sceneChat .turn-cost { display:block; margin:6px 0 0; color:var(--chat-muted); font-size:11px; font-variant-numeric:tabular-nums; }
+#sceneChat .scene-chat-dock { padding:7px clamp(14px,4vw,28px) calc(6px + env(safe-area-inset-bottom)); background:var(--chat-bg); }
+#sceneChatForm { display:flex; align-items:flex-end; gap:8px; width:100%; background:var(--chat-raised); border:1px solid transparent; border-radius:26px; padding:4px; }
+#sceneChatForm:focus-within { border-color:#5ce2a04f; }
+#sceneChatQ {
+  flex:1; min-width:0; width:100%; height:42px; max-height:106px; resize:none; overflow-y:auto; outline:0; box-shadow:none;
+  background:transparent; color:var(--chat-fg); border:0; padding:10px 2px 8px 12px; font:inherit; font-size:16px; line-height:22px;
+}
+#sceneChatQ::placeholder { color:var(--chat-muted); }
+#sceneChatGo { display:grid; place-items:center; flex:0 0 42px; height:42px; padding:0; border-radius:50%; border:0; background:var(--chat-accent); color:var(--chat-ink); }
+#sceneChatGo:disabled { background:#343b43; color:#a0a9b2; cursor:default; }
+#sceneChat .scene-chat-tools { position:static; display:flex; justify-content:space-between; align-items:center; min-height:33px; padding:0 5px; color:var(--chat-muted); font-size:11px; background:transparent; }
+#sceneChatAiChoice:not([hidden]) { display:flex; align-items:center; min-height:36px; gap:6px; cursor:pointer; }
+#sceneChatAi { appearance:none; margin:0; width:27px; height:15px; border:0; background:#454e58; border-radius:999px; position:relative; flex:none; }
+#sceneChatAi::before { position:absolute; content:""; top:2px; left:2px; width:11px; height:11px; background:#fff; border-radius:50%; }
+#sceneChatAi:checked { background:var(--chat-accent); }
+#sceneChatAi:checked::before { transform:translateX(12px); background:var(--chat-ink); }
+#sceneChatTotal { margin-inline-start:auto; color:var(--chat-muted); font-variant-numeric:tabular-nums; }
+#sceneChat #sceneChatAiNote:not([hidden]) { display:block; padding:0 5px; font-size:10px; line-height:1.35; color:var(--chat-muted); }
 .scene-chat-entry:has(button:not([hidden])) { margin:8px 0 0; }
-#sceneChatAiChoice:not([hidden]) { display:flex; align-items:center; gap:7px; }
-#sceneChatAiNote:not([hidden]) { display:block; margin:4px 0 0; line-height:1.35; }
-
-/* Scene librarian: keep the conversation primary, with one compact cost row. */
-#sceneChat { padding:14px; background:#121a17; border-color:#3b4a42; }
-#sceneChat[open] { grid-template-rows:auto minmax(0,1fr) auto auto auto; }
-#sceneChat header { background:none; padding:0 0 10px; border-bottom:1px solid #33443b; }
-#sceneChatLog .turn { padding:2px 0 9px; }
-#sceneChatLog .turn > .human { max-width:90%; width:fit-content; margin:9px 0 8px auto; }
-#sceneChatLog .turn-note { padding:0 4px; margin:7px 0; background:none; color:#b8c6be; font-size:.86rem; }
-#sceneChat .evidence { background:#19251f; border-color:#374c40; padding:11px; }
-#sceneChat .evidence strong { display:block; color:#86e6b0; margin-bottom:5px; }
-#sceneChat .evidence .evidence-text { line-height:1.5; }
-#sceneChat .evidence-name { margin-top:5px; display:block; font-size:.78rem; }
-#sceneChat .turn-cost { display:block; margin:6px 4px; color:#b8c6be; font-variant-numeric:tabular-nums; }
-#sceneChat .scene-chat-tools { flex-wrap:wrap; padding-top:6px; border-top:1px solid #33443b; font-size:.86rem; }
-#sceneChatTotal { margin-inline-start:auto; color:#a7d2ba; font-variant-numeric:tabular-nums; }
-#sceneChat #sceneChatAiNote:not([hidden]) { margin:0; font-size:.73rem; }
-#sceneChat #sceneChatAiNote[hidden] { display:none; }
-@media(max-width:480px) {
-  #sceneChat { width:100%; max-width:none; height:calc(100dvh - 12px); padding:14px; margin:auto 0 0; border-radius:20px 20px 0 0; }
-  #sceneChatQ { font-size:16px; }
+@media(max-width:520px) {
+  #sceneChat { width:100%; height:100dvh; margin:0; border:0; border-radius:0; inset:0; }
 }

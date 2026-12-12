@@ -77,36 +77,56 @@
     $("sceneChatTotal").textContent=(totalUnknown ? "รวมที่ทราบ " : "รวมแชท ")+usd(total);
   }
   function evidenceCard(x, parent){
-    var node=document.createElement("article"), data=document.createElement("strong"), detail=document.createElement("div"), name=document.createElement("small"), row=document.createElement("div");
-    node.className="evidence"; detail.className="evidence-text"; name.className="evidence-name"; row.className="row";
+    var node=document.createElement("article"), head=document.createElement("div"), data=document.createElement("strong"), time=document.createElement("span"), detail=document.createElement("div"), name=document.createElement("small"), row=document.createElement("div");
+    node.className="evidence"; head.className="evidence-head"; time.className="evidence-time";
+    detail.className="evidence-text"; name.className="evidence-name"; row.className="evidence-actions";
     var album=window.MWLocal && MWLocal.albumLabelOf ? MWLocal.albumLabelOf(x.c) : x.c.album;
-    data.textContent=(album || "ไม่ระบุอัลบั้ม")+" · "+U.tm(x.sc.s)+"–"+U.tm(x.sc.e);
+    data.textContent=album || "ไม่ระบุอัลบั้ม"; time.textContent=U.tm(x.sc.s)+"–"+U.tm(x.sc.e);
+    head.innerHTML=MWIcon("film"); head.append(data,time);
     detail.textContent=x.line ? "บทถอดเสียง "+U.tm(x.line.s)+" · "+x.line.t : (x.summary || "ไม่มีบทถอดเสียงที่ตรง");
     name.textContent=x.c.name;
-    function button(name, action){ var b=document.createElement("button"); b.type="button"; b.className="btn ghost small"; b.textContent=name; b.addEventListener("click",action); row.appendChild(b); }
-    button("เปิดฉาก",function(){ dialog.close(); U.openFoundScene(x.c,x.sc); });
-    button("ไม่ใช่ฉากนี้",function(){
+    function button(name, icon, action){
+      var b=document.createElement("button"); b.type="button"; b.className="evidence-action";
+      b.innerHTML=MWIcon(icon); b.append(document.createTextNode(name)); b.addEventListener("click",action); row.appendChild(b);
+    }
+    button("เปิดฉาก","play",function(){ dialog.close(); U.openFoundScene(x.c,x.sc); });
+    button("ไม่ใช่ฉากนี้","x",function(){
       excluded.add(x.key); node.remove();
-      var note=parent.querySelector(".turn-note");
-      if(!note) note=renderLine("","turn-note",parent);
-      note.textContent="ตัดฉากที่ไม่ใช่ออกแล้ว · เพิ่มเบาะแสเพื่อหาต่อได้";
-      q.focus();
+      if(!parent.querySelector(".turn-feedback")) renderLine("ตัดฉากที่ไม่ใช่ออกแล้ว · เพิ่มเบาะแสเพื่อหาต่อได้","turn-note turn-feedback",parent);
     });
-    node.append(data,detail,name,row); parent.appendChild(node);
+    node.append(head,detail,name,row); parent.appendChild(node);
   }
+  var send=$("sceneChatGo");
+  function syncInput(){
+    send.disabled=busy || !q.value.trim();
+    q.style.height="42px"; q.style.height=Math.min(106, Math.max(42,q.scrollHeight))+"px";
+  }
+  function syncMode(){
+    var hasKey=!!(FT.orKey && FT.orKey());
+    $("sceneChatAiChoice").hidden=!hasKey;
+    if(!hasKey) ai.checked=false;
+    $("sceneChatAiNote").hidden=!hasKey || !ai.checked;
+  }
+  function emptyView(){ log.replaceChildren($("sceneChatEmpty").content.cloneNode(true)); }
+  emptyView();
   openBtn.hidden=false;
   openBtn.addEventListener("click",function(){
-    var hasKey=!!(FT.orKey && FT.orKey());
-    $("sceneChatAiChoice").hidden=!hasKey; $("sceneChatAiNote").hidden=!hasKey;
-    if(!hasKey) ai.checked=false;
+    syncMode();
     if(!dialog.open){ dialog.showModal(); if(!turns.length && !q.value) q.value=$("q").value; }
-    q.focus();
+    syncInput();
+  });
+  ai.addEventListener("change",syncMode);
+  q.addEventListener("input",syncInput);
+  log.addEventListener("click",function(e){
+    var b=e.target.closest(".scene-chat-sug"); if(!b) return;
+    q.value=b.querySelector("span").textContent; q.focus(); syncInput();
   });
   $("sceneChatClose").onclick=function(){ dialog.close(); };
-  $("sceneChatNew").onclick=function(){ epoch++; turns=[]; previous=[]; excluded.clear(); total=0; totalUnknown=false; updateTotal(); log.replaceChildren(); q.value=""; renderLine("เริ่มใหม่แล้ว เล่าเบาะแสฉากที่หาได้เลย"); q.focus(); };
+  $("sceneChatNew").onclick=function(){ epoch++; turns=[]; previous=[]; excluded.clear(); total=0; totalUnknown=false; updateTotal(); emptyView(); q.value=""; syncInput(); };
   $("sceneChatForm").addEventListener("submit",async function(e){
     e.preventDefault(); var input=q.value.trim(); if(!input || busy) return;
-    q.value=""; var token=epoch, group=document.createElement("section"); group.className="turn"; log.appendChild(group); renderLine(input,"human",group);
+    q.value=""; var empty=log.querySelector(".scene-chat-empty"); if(empty) empty.remove();
+    var token=epoch, group=document.createElement("section"); group.className="turn"; log.appendChild(group); renderLine(input,"human",group);
     var skip=input.match(/ไม่ใช่(?:ฉาก|อัน|คลิป|ตัว)?(?:ที่)?\s*(แรก|[123๑๒๓])/);
     if(skip){
       var at=skip[1]==="แรก" ? 0 : (/^[๑๒๓]$/.test(skip[1]) ? skip[1].charCodeAt(0)-0x0e51 : Number(skip[1])-1);
@@ -114,7 +134,7 @@
       input=input.replace(skip[0],"").trim();
     }
     if(input) turns.push(input);
-    busy=true; $("sceneChatGo").disabled=true;
+    busy=true; syncInput();
     var useAi=ai.checked && FT.orKey && !!FT.orKey();
     var known=0, unknown=false, apiCalls=0;
     function record(r){
@@ -124,7 +144,7 @@
       if(epoch===token){ total+=r.cost; updateTotal(); }
       if(U.addCost && r.cost) U.addCost(r.cost);
     }
-    var pending=renderLine("กำลังไล่หาในคลัง…","turn-note",group);
+    var pending=renderLine("กำลังไล่หาในคลัง…","turn-note turn-pending",group);
     try{
       var raw=turns.slice(-4).join("\n"), exp={chars:[],keys:[],dialogue:[]};
       if(useAi && FT.askExpand){
@@ -166,7 +186,7 @@
       }
     }catch(err){ if(epoch===token) renderLine("ค้นไม่สำเร็จ ลองส่งเบาะแสนี้อีกครั้ง","turn-note",group); }
     finally{
-      pending.remove(); busy=false; $("sceneChatGo").disabled=false;
+      pending.remove(); busy=false; syncInput();
       if(epoch===token){
         totalUnknown=totalUnknown || unknown; updateTotal();
         var label=document.createElement("small"); label.className="turn-cost";

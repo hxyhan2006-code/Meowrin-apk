@@ -46,7 +46,19 @@ try {
   assert.ok(!exact.some(x=>x.includes('ตรงเป๊ะ')&&x.includes('โวยวายเถียงกับคิด')));
   await page.locator('#sceneChatOpen').click();
   const input=page.locator('#sceneChatQ'), submit=page.locator('#sceneChatGo'), newChat=page.locator('#sceneChatNew');
-  assert.equal(await input.inputValue(),'ลูฟี่กำลังคิด');
+  const empty=page.locator('.scene-chat-empty');
+  assert.equal(await empty.count(),1);
+  assert.equal(await empty.locator('.scene-chat-sug').count(),3);
+  if(process.env.SCREENSHOT_EMPTY){ await input.fill(''); await page.screenshot({path:process.env.SCREENSHOT_EMPTY}); }
+  await empty.locator('.scene-chat-sug').first().click();
+  assert.equal(await input.inputValue(),'ลูฟี่เหมือนจะจำมาร์โก้ไม่ได้');
+  assert.equal(await page.locator('#sceneChatLog .turn').count(),0);
+  await input.fill('');
+  assert.equal(await submit.isDisabled(),true);
+  await input.fill('ลูฟี่กำลังคิด\nอยู่บนเรือ\nก่อนตอบลูกเรือ');
+  assert.ok(await input.evaluate(e=>e.clientHeight>42));
+  await input.fill('ลูฟี่กำลังคิด');
+  assert.equal(await submit.isEnabled(),true);
   await submit.click();
   let cards=page.locator('#sceneChatLog .evidence');
   await cards.first().waitFor();
@@ -54,7 +66,7 @@ try {
   assert.equal((await cards.allInnerTexts()).some(x=>x.includes('kid.mp4')),false);
   await newChat.click();
   await input.fill('ลูฟี่จำมัลโก้ไม่ได้'); await submit.click();
-  await page.waitForFunction(()=>!document.querySelector('#sceneChatGo').disabled);
+  await page.waitForFunction(()=>document.querySelectorAll('.turn-cost').length===1);
   assert.match((await cards.allInnerTexts())[0] || '',/zou-773\.mp4/,'Episode 773 should rank first using Han’s spelling and a synopsis that says นึกออก');
   assert.match(await page.locator('.turn-cost').last().innerText(),/รอบนี้ \$0 · ค้นในเครื่อง/);
   assert.equal((await cards.allInnerTexts()).some(x=>/repair\.mp4|wano-marco\.mp4|luffy-eyes\.mp4/.test(x)),false);
@@ -82,6 +94,7 @@ try {
   await page.locator('#sceneChatOpen').click();
   assert.equal(await page.locator('#sceneChatAi').isChecked(),false);
   await page.locator('#sceneChatAi').check();
+  await page.locator('#sceneChatAiNote').waitFor();
   await newChat.click();
   await input.fill('ลูฟี่'); await submit.click();
   await page.waitForFunction(()=>window.previewCandidates?.length>1);
@@ -92,13 +105,14 @@ try {
   assert.match(await page.locator('.turn-cost').last().innerText(),/รอบนี้ \$0\.0011 · OpenRouter/);
   assert.match(await page.locator('#sceneChatTotal').innerText(),/รวมแชท \$0\.0011/);
   assert.equal(await page.evaluate(()=>document.getElementById('sceneChat').scrollWidth <= document.getElementById('sceneChat').clientWidth),true);
-  if(process.env.SCREENSHOT_PATH) await page.screenshot({path:process.env.SCREENSHOT_PATH});
+  assert.ok(await page.locator('.evidence-head strong').first().isVisible());
+  if(process.env.SCREENSHOT_COST) await page.screenshot({path:process.env.SCREENSHOT_COST});
   await page.evaluate(()=>{FT.askExpand=async q=>{window.previewQuery=q;return {chars:['Luffy'],keys:[],dialogue:[],cost:0,costKnown:false}};});
   await input.fill('ไม่ใช่อันแรก มีคนคุยกันบนเรือ'); await submit.click();
   await page.waitForFunction(()=>window.previewQuery.includes('มีคนคุยกันบนเรือ'));
   assert.match(await page.evaluate(()=>window.previewQuery),/ลูฟี่/);
   await submit.waitFor({state:'visible'});
-  await page.waitForFunction(()=>!document.querySelector('#sceneChatGo').disabled);
+  await page.waitForFunction(()=>document.querySelectorAll('.turn-cost').length===2);
   assert.match(await page.locator('.turn-cost').last().innerText(),/ยอดไม่ครบ|ไม่ทราบค่า API/);
   assert.match(await page.locator('#sceneChatTotal').innerText(),/รวมที่ทราบ/);
   assert.deepEqual(errors,[]);
