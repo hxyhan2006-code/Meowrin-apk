@@ -3,6 +3,8 @@ name: build-apk
 # ใช้กุญแจเซ็นแอพชุดเดียวกันทุกครั้ง (tools/debug.keystore ตั้งใน build.gradle signingConfigs.debug + มีขั้นตรวจลายเซ็นท้ายงาน ไม่ตรง = งานล้ม) → ติดตั้งทับเวอร์ชันเก่าได้ ข้อมูลในแอพไม่หาย
 # (ถ้าเคยติดตั้ง APK ที่สร้างจาก repo เว็บแอปเดิม ต้องลบตัวนั้นออกก่อนติดตั้งครั้งแรก เพราะกุญแจคนละชุด)
 on:
+  push:
+    branches: [qa/v937-vaultet-keyboard]
   workflow_dispatch:
     inputs:
       mode:
@@ -68,6 +70,7 @@ jobs:
           open(d + "/MainActivity.java", "w", encoding="utf-8").write('''package com.han.meowrin;
 
           import android.os.Bundle;
+          import android.view.WindowManager;
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
@@ -75,7 +78,9 @@ jobs:
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(MediaScanPlugin.class);
                   registerPlugin(StreakPlugin.class);
+                  registerPlugin(SceneImePlugin.class);
                   super.onCreate(savedInstanceState);
+                  getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
               }
           }
           ''')

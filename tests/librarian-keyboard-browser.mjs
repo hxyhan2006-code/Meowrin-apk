@@ -11,7 +11,7 @@ const server=createServer((req,res)=>{const u=decodeURIComponent(req.url.split('
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {});
 try{
-  const page=await browser.newPage({viewport:{width:390,height:820}});
+  const page=await browser.newPage({viewport:{width:390,height:820},deviceScaleFactor:2});
   page.setDefaultTimeout(6000);
   const errors=[]; page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
@@ -36,7 +36,7 @@ try{
     const bottom=id=>document.getElementById(id).getBoundingClientRect().bottom, d=document.getElementById('sceneChat').getBoundingClientRect();
     return {visible:visualViewport.offsetTop+visualViewport.height,top:d.top, height:d.height,
       composer:bottom('sceneChatQ'), send:bottom('sceneChatGo'), total:bottom('sceneChatTotal'),
-      layout:document.documentElement.clientHeight,pointer:document.elementFromPoint(document.getElementById('sceneChatGo').getBoundingClientRect().x+12, bottom('sceneChatGo')-12)?.closest('button')?.id};
+      layout:document.documentElement.clientHeight, log:bottom('sceneChatLog'),pointer:document.elementFromPoint(document.getElementById('sceneChatGo').getBoundingClientRect().x+12, bottom('sceneChatGo')-12)?.closest('button')?.id};
   });
   await page.evaluate(()=>mockKeyboard(470,18));
   await page.waitForTimeout(150);
@@ -45,6 +45,7 @@ try{
   assert.ok(opened.composer<=opened.visible && opened.send<=opened.visible && opened.total<=opened.visible,JSON.stringify(opened));
   assert.ok(Math.abs(opened.top-18)<=1,JSON.stringify(opened));
   assert.equal(opened.pointer,'sceneChatGo');
+  assert.ok(opened.log < opened.send && opened.visible-opened.send <= 20, 'composer must stay at the bottom, just above the IME');
   // Long input must also be usable while the keyboard is still shown.
   await input.fill('ลูฟี่กำลังคิด\nอยู่บนเรือ\nก่อนตอบลูกเรือ\nจำบทพูดไม่เป๊ะ');
   const long=await read();
@@ -55,34 +56,46 @@ try{
   await page.waitForTimeout(150);
   const closed=await read();
   assert.ok(closed.height>=780 && closed.top<=1,JSON.stringify(closed));
-  // Xiaomi-style overlay: pretend Gboard covers the bottom, but do not shrink either viewport or emit resize.
-  await input.focus();
-  await input.fill('ลองพิมพ์ตอนคีย์บอร์ดบังจอ');
-  const fallback=await page.evaluate(()=>{
-    const d=document.getElementById('sceneChat'), btn=document.getElementById('sceneChatGo').getBoundingClientRect(), inp=document.getElementById('sceneChatQ').getBoundingClientRect();
-    const overlay=document.createElement('div');overlay.id='mockAndroidOverlay';
-    overlay.style.cssText='position:fixed;z-index:100;left:0;right:0;top:488px;bottom:0;background:#25282d;';
-    d.append(overlay);
-    const target=document.elementFromPoint(btn.x+btn.width/2,btn.y+btn.height/2)?.closest('button')?.id;
-    return {btn:btn.bottom,input:inp.bottom,cover:overlay.getBoundingClientRect().top,layout:innerHeight,visual:visualViewport.height,target};
+  // Simulate Android WindowInsets for an occluding IME that does not resize either web viewport.
+  await page.evaluate(()=>{
+    window.imeHeightPx=0;
+    window.Capacitor={isPluginAvailable:n=>n==='SceneIme',Plugins:{SceneIme:{measure:async()=>({
+      visible:window.imeHeightPx>0,heightPx:window.imeHeightPx
+    })}}};
   });
-  assert.equal(fallback.layout,fallback.visual,'second case must not report a viewport change');
-  assert.ok(fallback.btn<fallback.cover && fallback.input<fallback.cover && fallback.target==='sceneChatGo',JSON.stringify(fallback));
+  await input.focus(); await input.fill('ลองพิมพ์ตอนคีย์บอร์ดบังจอ');
+  await page.evaluate(()=>{
+    window.imeHeightPx=488*devicePixelRatio;
+    const overlay=document.createElement('div'); overlay.id='mockAndroidOverlay';
+    overlay.style.cssText='position:fixed;z-index:100;left:0;right:0;top:488px;bottom:0;background:#25282d;';
+    document.getElementById('sceneChat').append(overlay);
+  });
+  await page.waitForFunction(()=>document.getElementById('sceneChat').getBoundingClientRect().bottom===488);
+  const fallback=await read();
+  assert.equal(fallback.layout,fallback.visible,'neither browser viewport changed');
+  assert.ok(fallback.log < fallback.send && 488-fallback.send<=20 && fallback.send<488 && fallback.pointer==='sceneChatGo',JSON.stringify(fallback));
+  // Preserve the latest message above the composer; do not relocate on Thai IME composition.
   assert.equal(await page.evaluate(()=>document.getElementById('sceneChatQ').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true}))),true);
-  await send.click(); // do not remove the mock keyboard before hitting the send button
+  await send.click();
   await page.waitForFunction(()=>document.querySelectorAll('.turn-cost').length===2);
-  await page.evaluate(()=>document.getElementById('mockAndroidOverlay').remove());
-  await page.waitForFunction(()=>!document.getElementById('sceneChat').classList.contains('scene-compose-top'));
+  // If WebView also supplies keyboard geometry, use the minimum, not padding twice.
+  await page.evaluate(()=>mockKeyboard(488));
+  await page.waitForTimeout(180);
+  assert.equal((await read()).height,488);
+  await page.evaluate(()=>{window.imeHeightPx=0; mockKeyboard(undefined); document.getElementById('mockAndroidOverlay').remove();});
+  await page.waitForFunction(()=>document.getElementById('sceneChat').getBoundingClientRect().height===820);
+  assert.equal((await read()).height,820);
   await input.fill('ส่งด้วยปุ่มคีย์บอร์ด');
   await input.press('Enter');
   await page.waitForFunction(()=>document.querySelectorAll('.turn-cost').length===3);
   await page.locator('#sceneChatClose').click(); await page.locator('#sceneChat').waitFor({state:'hidden'});
   await page.setViewportSize({width:640,height:820});
-  await page.evaluate(()=>{ window.Capacitor={getPlatform:()=> 'android'}; });
   await page.locator('#sceneChatOpen').click(); await input.fill('ทดสอบ WebView Android ที่จอกว้าง');
+  await page.evaluate(()=>{window.imeHeightPx=450*devicePixelRatio;});
+  await page.waitForFunction(()=>document.getElementById('sceneChat').getBoundingClientRect().bottom===450);
   const wide=await read();
-  assert.ok(wide.composer<380 && wide.send<380,JSON.stringify(wide));
+  assert.ok(wide.log < wide.send && wide.send > 430 && wide.send<450,JSON.stringify(wide));
   await page.locator('#sceneChatClose').click();
   assert.deepEqual(errors,[]);
-  console.log('PASS: visual-only Android keyboard resize, unchanged viewport with covering keyboard, multiline and Enter/IME send, and close restore.');
+  console.log('PASS: composer stays at visual/IME bottom, DPR conversion, no double inset, multiline, Thai IME, restore and wide Android.');
 }finally{await browser.close();server.close();}

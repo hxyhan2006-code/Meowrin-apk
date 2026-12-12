@@ -96,25 +96,53 @@
     });
     node.append(head,detail,name,row); parent.appendChild(node);
   }
-  var send=$("sceneChatGo"), viewportFrame=0, restoreDock=0, vv=window.visualViewport;
+  var send=$("sceneChatGo"), viewportFrame=0, vv=window.visualViewport;
+  var imeTimer=0, imeEpoch=0, nativeIme=null;
+  function stopNativeIme(){
+    imeEpoch++; clearTimeout(imeTimer); nativeIme=null;
+  }
+  function watchNativeIme(){
+    stopNativeIme();
+    var cap=window.Capacitor;
+    if(!cap || !cap.isPluginAvailable || !cap.isPluginAvailable("SceneIme")) return;
+    var token=imeEpoch;
+    async function sample(){
+      if(token!==imeEpoch || !dialog.open) return;
+      try{
+        var next=await cap.Plugins.SceneIme.measure();
+        if(token!==imeEpoch || !dialog.open) return;
+        if(!nativeIme || nativeIme.visible!==next.visible || nativeIme.heightPx!==next.heightPx){
+          nativeIme=next; scheduleViewport();
+        }
+      }catch(_){ return; } // Older APK or unavailable bridge: keep browser behavior.
+      if(nativeIme?.visible || document.activeElement===q) imeTimer=setTimeout(sample, document.hidden ? 500 : 120);
+    }
+    sample();
+  }
   function syncViewport(){
     viewportFrame=0;
-    var h=vv && vv.height, w=vv && vv.width, compact=window.matchMedia("(max-width: 520px)").matches;
-    var keyboard=Number.isFinite(h) && window.innerHeight-h>100;
-    var fit=dialog.open && h>0 && w>0 && (compact || keyboard && window.matchMedia("(pointer: coarse)").matches);
+    var h=vv?.height || window.innerHeight, w=vv?.width || document.documentElement.clientWidth;
+    var top=Math.max(0,Number(vv?.offsetTop)||0), left=Math.max(0,Number(vv?.offsetLeft)||0);
+    var browserKeyboard=window.innerHeight-h>100;
+    var nativeKeyboard=nativeIme?.visible && Number.isFinite(nativeIme.heightPx) && nativeIme.heightPx>0;
+    // Use absolute visible height, never subtract IME height again when WebView already resized.
+    if(nativeKeyboard && (!vv || Math.abs(vv.scale-1)<.01)){
+      h=Math.min(h,Math.max(0,nativeIme.heightPx/(window.devicePixelRatio||1)-top));
+    }
+    var keyboard=browserKeyboard || nativeKeyboard || (document.activeElement===q && h<560);
+    var fit=dialog.open && h>0 && w>0 && (window.matchMedia("(max-width: 520px)").matches || keyboard);
     if(!fit){
       dialog.removeAttribute("data-visible-viewport");
       dialog.classList.remove("scene-chat-keyboard");
       return;
     }
-    var stick=log.scrollHeight-log.clientHeight-log.scrollTop<36 || document.activeElement===q;
-    // Android may resize only the visual viewport. Match its height and any panning offset, not 100dvh.
+    var stick=log.scrollHeight-log.clientHeight-log.scrollTop<36;
     dialog.style.setProperty("--sc-visible-height",Math.floor(h)+"px");
     dialog.style.setProperty("--sc-visible-width",Math.min(document.documentElement.clientWidth,Math.floor(w))+"px");
-    dialog.style.setProperty("--sc-visible-top",Math.max(0,Number(vv.offsetTop)||0)+"px");
-    dialog.style.setProperty("--sc-visible-left",Math.max(0,Number(vv.offsetLeft)||0)+"px");
+    dialog.style.setProperty("--sc-visible-top",top+"px");
+    dialog.style.setProperty("--sc-visible-left",left+"px");
     dialog.setAttribute("data-visible-viewport","");
-    dialog.classList.toggle("scene-chat-keyboard",keyboard || h<560);
+    dialog.classList.toggle("scene-chat-keyboard",!!keyboard);
     if(stick) log.scrollTop=log.scrollHeight;
   }
   function scheduleViewport(){
@@ -144,23 +172,10 @@
   }
   window.addEventListener("resize",scheduleViewport,{passive:true});
   q.addEventListener("focus",function(){
-    clearTimeout(restoreDock);
-    // Some native IMEs overlay the app without changing either viewport. Keep the
-    // editing controls near the top on phones independently of resize events.
-    var cap=window.Capacitor;
-    var android=cap && typeof cap.getPlatform==="function" && cap.getPlatform()==="android";
-    if(android || window.matchMedia("(max-width: 520px), (pointer: coarse)").matches) dialog.classList.add("scene-compose-top");
+    watchNativeIme();
     scheduleViewport();
   },{passive:true});
-  q.addEventListener("blur",function(){
-    // Keep the dock in its old position until a touch click on Send has fired.
-    clearTimeout(restoreDock);
-    restoreDock=setTimeout(function(){
-      if(document.activeElement!==q) dialog.classList.remove("scene-compose-top");
-      scheduleViewport();
-    },280);
-    scheduleViewport();
-  },{passive:true});
+  q.addEventListener("blur",scheduleViewport,{passive:true});
   q.addEventListener("keydown",function(e){
     if(e.key!=="Enter" || e.shiftKey || e.isComposing || e.keyCode===229) return;
     e.preventDefault();
@@ -168,8 +183,7 @@
   });
   dialog.addEventListener("close",function(){
     if(viewportFrame) cancelAnimationFrame(viewportFrame);
-    clearTimeout(restoreDock);
-    dialog.classList.remove("scene-compose-top");
+    stopNativeIme();
     syncViewport();
   });
   ai.addEventListener("change",syncMode);
@@ -191,7 +205,7 @@
       input=input.replace(skip[0],"").trim();
     }
     if(input) turns.push(input);
-    busy=true; syncInput(); if(dialog.classList.contains("scene-compose-top")) q.blur();
+    busy=true; syncInput();
     var useAi=ai.checked && FT.orKey && !!FT.orKey();
     var known=0, unknown=false, apiCalls=0;
     function record(r){
